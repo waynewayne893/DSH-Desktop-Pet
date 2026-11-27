@@ -22,6 +22,9 @@
 | 版本节点规划 | `VERSION_INDEX.md` |
 | git 当前状态 | 本地：`git status --short --branch` → main 分支 0 提交、19 个未跟踪候选文件 |
 | 基线提交与推送（主控指令"推送分支"后执行） | Commit `646558f3dfef000943e5b3d6d55e57c2e9d42b12`（19 文件/873 行）；`git ls-remote origin refs/heads/main` 与本地 HEAD 一致；remote 已更正为规范名 `waynewayne893/DSH-Desktop-Pet`（记录见 GIT_INITIALIZATION_REPORT §8） |
+| GOAL-01 基线核验（2026-11-27） | 本地 main = origin/main = `7da4db7a…bc4`（`git rev-parse main origin/main` + `git ls-remote`）；分支 `phase/goal-01-v0.1.0` 创建；工具链实测 node 24.19.0 / npm 11.17.0 / python 3.14.6+Pillow 12.3.0 / DSH 0.2.2-rc.5（`dsh --version` exit 0，exe FileVersion 双源） |
+| F02 扫描门禁 | `node scripts/scan-secrets.mjs` → 26 候选文件 0 命中 exit 0（首轮发现 3 处自身文档泄漏并已修正，过程记录于 GOAL_01_DECISION_LOG D4） |
+| F04 证据分级修正 | `docs/p0/P0_DSH_PLUGIN_CAPABILITY_MATRIX.md` §2.1 修正表（VERIFIED→HIST-RT/HIST-STATIC 分级 + 1 项降级 UNVERIFIED） |
 
 ## 3. P1（规划中的证据位，未产生）
 

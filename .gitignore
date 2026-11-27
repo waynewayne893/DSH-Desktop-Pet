@@ -22,15 +22,28 @@ __pycache__/
 .dsh/
 *.profile/
 
-# ==== 敏感凭据（严禁入库）====
+# ==== 敏感凭据（严禁入库；AUDIT-01 F02 扩充）====
 .env
 .env.*
 auth.json
+auth*.yaml
 credentials*
+.credentials.yaml
+agent-proxy.json
+ext-bridge-token
+*bridge-token*
+anonymous-user-id*
+.npmrc
+*.session
+*.session.*
 *token*
 *.pem
 *.key
+*.pfx
+*.p12
+secrets*
 .secrets/
+*.keystore
 
 # ==== OS 噪音 ====
 Thumbs.db
