@@ -18,6 +18,7 @@ import { createAnimMachine } from '../shared/anim.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { parseManagedArgs, writeOwnershipFile, watchParentStdin } from './managed.js';
 import { scanPackRoots, groupByCharacter } from './characters.js';
+import { createDshStateClient, mapDshState } from './stateclient.js';
 import { createLogger } from './logger.js';
 
 app.disableHardwareAcceleration(); // spike-proven: required for capturePage + stable transparent windows here
@@ -46,9 +47,14 @@ let activePack = null;
 let registry = [];
 let tickTimer = null;
 let gazeTimer = null;
+let dshTimer = null;
+let dshClient = null;
+let dshWorking = false;      // DSH working-state lock (form follows agent state, GOAL M2 T4)
+let dshFormLock = false;     // true while the form was auto-switched by DSH state (manual switch clears it)
 let dragSession = null; // {startX, startY, winX, winY}
 let lastFrameKey = '';
 let quitRequested = false;
+let dshDegradeObserved = false; // verify-hook evidence: degradation path was exercised
 
 // ---------- managed mode (D1) ----------
 let managed = null;
@@ -128,16 +134,21 @@ function runVerifyHookIfRequested() {
   }, 4500);
   setTimeout(() => grab('t6s'), 6000);        // idle loop frame (bobbing)
   setTimeout(() => {
+    settings.stateSource = 'dsh';             // DSH degrade drill: no plugin running on this port
+    setDshPolling(true);
+  }, 6200);
+  setTimeout(() => {
     if (machine) machine.playOnce('waving');  // transient override (12 ticks ≈ 0.96 s)
   }, 7500);
   setTimeout(() => grab('t8s'), 8000);        // waving frame (row 3), inside the transient window
   setTimeout(() => {
-    log.write('verify-hook-done', { captures });
+    log.write('verify-hook-done', { captures, dshDegradeObserved });
     console.log('[verify] ' + JSON.stringify({
       captures, pack: activePack?.packId,
       userData: app.getPath('userData'),
-      settings: { characterId: settings.characterId, formId: settings.formId, scale: settings.scale },
+      settings: { characterId: settings.characterId, formId: settings.formId, stateSource: settings.stateSource },
       registryIds: registry.map((p) => p.packId),
+      dshDegradeObserved,
       machineState: machine ? { base: machine.currentBase, paused: machine.paused } : null,
     }));
     gracefulQuit();
@@ -244,7 +255,7 @@ function rebuildTrayMenu() {
         label: `${pack.formLabel}（${pack.packId}）`,
         type: 'checkbox',
         checked: activePack?.packId === pack.packId,
-        click: () => { activatePack(pack); rebuildTrayMenu(); },
+        click: () => { dshFormLock = false; activatePack(pack); rebuildTrayMenu(); }, // manual switch clears the DSH form lock
       });
     }
   }
@@ -258,6 +269,8 @@ function rebuildTrayMenu() {
     { label: settings.paused ? '恢复动画' : '暂停动画', click: togglePause },
     { label: settings.clickThrough ? '关闭点击穿透' : '开启点击穿透', click: toggleClickThrough },
     { label: settings.gazeEnabled ? '关闭注视线' : '开启注视线', click: toggleGaze },
+    { label: '状态来源：DSH 联动', type: 'checkbox', checked: settings.stateSource === 'dsh',
+      click: () => { settings.stateSource = settings.stateSource === 'dsh' ? 'manual' : 'dsh'; setDshPolling(settings.stateSource === 'dsh'); persistSettings(); rebuildTrayMenu(); } },
     { type: 'separator' },
     { label: '动作', submenu: [
       { label: '挥手', click: () => machine?.playOnce('waving') },
@@ -304,6 +317,7 @@ function setScale(s) {
 
 // ---------- scheduler ----------
 function startTimers() {
+  setDshPolling(settings.stateSource === 'dsh');
   tickTimer = setInterval(() => {
     if (!machine || !win || win.isDestroyed()) return;
     const f = machine.tick();
@@ -340,6 +354,92 @@ function startTimers() {
       }
     } catch {}
   }, GAZE_POLL_MS);
+}
+
+// ---------- DSH state polling (M3 T3) ----------
+const DSH_STATE_URL = 'http://127.0.0.1:3080/dsh-desktop-pet/state';
+const DSH_POLL_MS = 5000;
+
+function setDshPolling(enabled) {
+  if (enabled && !dshClient) {
+    // verify mode compresses the cycle (300 ms) so the degradation path is demonstrable in seconds
+    const pollMs = process.env.DSH_PET_VERIFY === '1' ? 300 : DSH_POLL_MS;
+    dshClient = createDshStateClient({
+      url: DSH_STATE_URL,
+      fetchFn: (...args) => globalThis.fetch(...args), // Electron 45 main has global fetch
+      intervalMs: pollMs,
+    });
+    dshTimer = setInterval(() => { dshTick(); }, pollMs);
+    log.write('dsh-polling-on', { url: DSH_STATE_URL, intervalMs: pollMs });
+  } else if (!enabled && dshClient) {
+    clearInterval(dshTimer);
+    dshTimer = null;
+    dshClient = null;
+    dshWorking = false;
+    dshFormLock = false;
+    log.write('dsh-polling-off', {});
+  }
+}
+
+async function dshTick() {
+  if (!dshClient || !machine) return;
+  let result;
+  try {
+    result = await dshClient.pollOnce();
+  } catch {
+    return; // defensive: pollOnce already guards; never crash the scheduler
+  }
+  if (result && result.ok && result.changed && result.snapshot) {
+    applyDshState(result.snapshot);
+  } else if (dshClient.degraded) {
+    log.write('dsh-degraded', { failures: dshClient.failures });
+    degradeToManual();
+  }
+}
+
+function applyDshState(snapshot) {
+  const mapped = mapDshState(snapshot);
+  log.write('dsh-state-applied', { state: snapshot.state, source: snapshot.source, anim: mapped.anim, working: mapped.working });
+  // Animation base (transient states ERROR/SUCCESS handled as once-animations on top of base)
+  if (snapshot.state === 'ERROR') {
+    machine.setBase('idle');
+    machine.playOnce('error');
+  } else if (snapshot.state === 'SUCCESS') {
+    machine.setBase('idle');
+    machine.playOnce('review');
+  } else {
+    machine.setBase(mapped.anim);
+  }
+  // Form follows working state — only for characters that actually have both forms.
+  if (mapped.working !== dshWorking) {
+    dshWorking = mapped.working;
+    switchFormForWorking(dshWorking);
+  }
+}
+
+function switchFormForWorking(working) {
+  const forms = registry.filter((p) => p.characterId === activePack?.characterId);
+  const hasSchool = forms.find((p) => /school|校服|default/.test(p.packId));
+  const hasWork = forms.find((p) => /work|战斗/.test(p.packId));
+  if (!hasSchool || !hasWork) return; // single-form character: nothing to lock
+  const target = working ? hasWork : hasSchool;
+  if (target && target.packId !== activePack.packId) {
+    dshFormLock = true;
+    activatePack(target);
+    log.write('dsh-form-switch', { working, packId: target.packId });
+  }
+}
+
+function degradeToManual() {
+  if (!dshClient) return;
+  dshDegradeObserved = true;
+  setDshPolling(false);
+  settings.stateSource = 'manual';
+  machine?.setBase('idle');
+  win?.webContents.send('pet:config', configForRenderer());
+  persistSettings();
+  rebuildTrayMenu();
+  log.write('dsh-manual-fallback', {});
 }
 
 // ---------- IPC ----------
@@ -385,7 +485,7 @@ function gracefulQuit() {
   quitRequested = true;
   clearTimeout(quitTimer);
   quitTimer = setTimeout(() => app.exit(0), 3000); // D1: ≤3s self-exit guard
-  try { clearInterval(tickTimer); clearInterval(gazeTimer); } catch {}
+  try { clearInterval(tickTimer); clearInterval(gazeTimer); if (dshTimer) clearInterval(dshTimer); } catch {}
   try { tray?.destroy(); } catch {}
   try { win?.destroy(); } catch {}
   app.quit();

@@ -32,4 +32,18 @@
 | M2-T08 | Managed Mode D1 契约（stdin EOF→自退） | `node sandbox/m2-managed/test-managed.mjs` | ownership 回写 + ≤3s 自退 | **PASS**（27ms 自退；修复 stdin resume 缺陷） | 测试输出（本文档提交时摘录） |
 | M2-T09 | Electron 能力 spike（D2 选型确认） | `npx electron scripts/spike-electron-capabilities.mjs` | 透明/置顶/穿透/托盘/单实例/DPI 全过 | **PASS**（scaleFactor 2.01；ready 167ms；内存基线 ~295MB） | artifacts/m2/spike-result.json |
 
-## M3 联动与多角色（规划）→ M4 稳定性/安全（规划）：见 GOAL_01_MASTER_PLAN §里程碑地图，随执行登记。
+## M3 联动与多角色（2026-11-27 执行）
+
+| ID | 覆盖项 | 命令/方法 | 通过标准 | 结果 | 证据 |
+|---|---|---|---|---|---|
+| M3-T01 | Agent 状态协议（10 态 + 元数据） | `node --test tests/plugin/state.test.mjs` + `tests/engine/stateclient.test.mjs` | 10 态/来源/TTL/去重全覆盖 | **PASS** | 单测 16 用例 |
+| M3-T02 | 真实 DSH 状态适配（事件名契约） | app.asar 静态证据 + 插件 v0.2 适配器单测（mock ctx emit） | 映射 idle/running→IDLE/WORKING、error→ERROR、approval→WAITING_APPROVAL；dispose 无残留；on 异常降级 | **PASS**（STATIC→适配器实现；事件到达=待真机活动，见 BLOCKERS P-B2） | agent-events.test 7/7 + asar offset 18786601 等 |
+| M3-T03 | 插件 v0.2 pet-lab 真机注册 | add tgz → enable → boot → 检查插件日志 | agent-listeners-registered via ctx.on ×5 | **PASS**（PROJ-RT） | `Temp/dsh-desktop-pet/plugin.log.jsonl` |
+| M3-T04 | 通信轮询器（限频/超时/去重/迟滞/降级） | `node --test tests/engine/stateclient.test.mjs` | 限频拦截首拍外请求；确认阈值 2；抖动不切；3 失败降级；恢复清除 | **PASS**（修复首拍限频误拦缺陷） | stateclient.test 9/9 |
+| M3-T05 | 引擎自动降级（DoD #8） | `DSH_PET_VERIFY=1`（无插件 + stateSource=dsh） | 3 次失败→degradeToManual→手动模式 | **PASS**（dshDegradeObserved=true） | artifacts/m3 引擎 verify 输出 |
+| M3-T06 | 状态→动画/形态映射（工作锁） | stateclient 单测 + main.js switchFormForWorking | WORKING 类→working 行+战斗服锁定；结束恢复校服；手动切换清除锁 | **PASS**（映射单测；形态锁定为真机待验项） | DSH_STATE_MAP 覆盖 10 态 |
+| M3-T07 | 多角色包切换（占位 vs Asuka 双形态） | settings.formId 驱动 + 托盘菜单构建 + 三角色注册表 | 校服/战斗服/占位三包注册并真实渲染切换 | **PASS**（PROJ-RT，M2 证据 + registryIds） | artifacts/m2 + m3 GUI captures |
+| M3-T08 | 角色包导入校验/防御 | manifest.test 10 用例（路径穿越/执行文件注入/超大 manifest） | 全部拒载不崩溃 | **PASS** | manifest.test |
+| M3-T09 | Rei 接入准备 | docs/p3/P3_REI_ADAPTER_GUIDE.md | 规范就绪、不接素材、不标完成 | **DONE**（文档交付） | P3_REI_ADAPTER_GUIDE.md |
+
+## M4 稳定性/安全（规划）：见 GOAL_01_MASTER_PLAN §里程碑地图，随执行登记。

@@ -4,7 +4,7 @@ import { createLogger } from './logger.js';
 import { failIf } from './errors.js';
 
 const NAME = '@local/dsh-desktop-pet';
-const VERSION = '0.1.0-alpha.1';
+const VERSION = '0.2.0-alpha.2';
 const applied = new WeakSet(); // duplicate-application guard (per ctx)
 
 function json(body, status = 200) {
@@ -113,6 +113,54 @@ export function applyPlugin(ctx, rawConfig) {
     mounted = 1;
   } catch (error) {
     log.write('mount-failed', { path: config.routePrefix, error: String(error?.message ?? error) });
+  }
+
+  // ---------- M3 T2: real agent event adapter (D7 probe findings) ----------
+  // Host events (STATIC evidence from the DSH app bundle's own API catalog):
+  //   'agent/status'  payload {agent, status: 'idle'|'running'}  @mode emit
+  //   'agent/error'   payload {agent, error}
+  //   'agent/created' / 'agent/disposed'  payload {agent}
+  //   'approval/request' — permission requests (WAITING_APPROVAL)
+  // Scope-filtered dispatch: pass {global:true} to receive all agents.
+  // Payloads carry agent metadata only — never session text or user content.
+  if (config.agentEvents) {
+    let onFn = null;
+    let via = null;
+    try {
+      if (typeof ctx.on === 'function') { onFn = ctx.on.bind(ctx); via = 'ctx.on'; }
+      else if (ctx.events && typeof ctx.events.on === 'function') { onFn = ctx.events.on.bind(ctx.events); via = 'ctx.events.on'; }
+    } catch (error) {
+      log.write('agent-listener-access-failed', { error: String(error?.message ?? error) });
+    }
+    if (onFn) {
+      try {
+        const disposers = [];
+        const listen = (event, map) => {
+          disposers.push(onFn(event, (payload) => {
+            try {
+              map(payload);
+            } catch (err) {
+              log.write('agent-event-handler-error', { event, error: String(err?.message ?? err) });
+            }
+          }, { global: true }));
+        };
+        listen('agent/status', ({ status } = {}) => {
+          if (status === 'running') stateStore.setState({ state: 'WORKING', source: 'REAL', ttlSec: 300, note: 'agent/status running' });
+          else if (status === 'idle') stateStore.setState({ state: 'IDLE', source: 'REAL', note: 'agent/status idle' });
+          else stateStore.setState({ state: 'UNAVAILABLE', source: 'REAL', note: `agent/status ${String(status)}` });
+        });
+        listen('agent/error', () => stateStore.setState({ state: 'ERROR', source: 'REAL', ttlSec: 120, note: 'agent/error' }));
+        listen('approval/request', () => stateStore.setState({ state: 'WAITING_APPROVAL', source: 'REAL', ttlSec: 600, note: 'approval/request' }));
+        listen('agent/created', () => stateStore.setState({ state: 'IDLE', source: 'REAL', note: 'agent/created' }));
+        listen('agent/disposed', () => stateStore.setState({ state: 'IDLE', source: 'REAL', note: 'agent/disposed' }));
+        ctx.effect(() => () => disposers.forEach((d) => { try { d(); } catch {} }));
+        log.write('agent-listeners-registered', { via, events: ['agent/status', 'agent/error', 'approval/request', 'agent/created', 'agent/disposed'] });
+      } catch (error) {
+        log.write('agent-listener-register-failed', { error: String(error?.message ?? error) });
+      }
+    } else {
+      log.write('agent-listener-unavailable', { note: 'no ctx.on/events.on reachable' });
+    }
   }
 
   log.write('plugin-ready', { mounted, prefix: config.routePrefix });
