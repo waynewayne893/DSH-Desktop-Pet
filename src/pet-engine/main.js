@@ -53,6 +53,8 @@ let dshWorking = false;      // DSH working-state lock (form follows agent state
 let dshFormLock = false;     // true while the form was auto-switched by DSH state (manual switch clears it)
 let dragSession = null; // {startX, startY, winX, winY}
 let lastFrameKey = '';
+let lastFramePushAt = null;
+let perfFrameGaps = null; // non-null while DSH_PET_PERF sampling is active
 let quitRequested = false;
 let dshDegradeObserved = false; // verify-hook evidence: degradation path was exercised
 
@@ -108,6 +110,52 @@ function boot() {
   activatePack(pickPack(settings.characterId, settings.formId));
   startTimers();
   runVerifyHookIfRequested();
+  runPerfHookIfRequested();
+}
+
+// Performance sampling hook (DSH_PET_PERF=1): collects appMetrics + frame-interval
+// stats for M4-T2 per docs/p4/P4_PERF_PLAN.md, writes JSON, self-quits. No-op otherwise.
+function runPerfHookIfRequested() {
+  if (process.env.DSH_PET_PERF !== '1') return;
+  const durationMs = Number(process.env.DSH_PET_PERF_MS) > 0 ? Number(process.env.DSH_PET_PERF_MS) : 60000;
+  const outDir = process.env.DSH_PET_PERF_DIR || join(ROOT, 'artifacts', 'm4');
+  mkdirSync(outDir, { recursive: true });
+  const samples = [];
+  const t0 = Date.now();
+  perfFrameGaps = [];
+  const iv = setInterval(() => {
+    const mem = process.memoryUsage();
+    samples.push({
+      tMs: Date.now() - t0,
+      rssMB: +(mem.rss / 1048576).toFixed(1),
+      heapUsedMB: +(mem.heapUsed / 1048576).toFixed(1),
+      procs: app.getAppMetrics().map((m) => ({ type: m.type, cpuPct: +(m.cpu?.percentCPUUsage ?? 0).toFixed(2), memMB: +(m.memory?.workingSetSize / 1024).toFixed(1) })),
+    });
+  }, 5000);
+  setTimeout(() => {
+    clearInterval(iv);
+    const frameGaps = perfFrameGaps;
+    perfFrameGaps = null;
+    const rssSeries = samples.map((s) => s.rssMB);
+    const cpuSeries = samples.map((s) => +s.procs.reduce((a, p) => a + p.cpuPct, 0).toFixed(2));
+    const sorted = [...frameGaps].sort((a, b) => a - b);
+    const p95 = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : null;
+    const result = {
+      durationMs: Date.now() - t0,
+      samples,
+      summary: {
+        rssFirstMB: rssSeries[0] ?? null,
+        rssLastMB: rssSeries[rssSeries.length - 1] ?? null,
+        rssGrowthMB: rssSeries.length ? +(rssSeries[rssSeries.length - 1] - rssSeries[0]).toFixed(1) : null,
+        cpuAvgPct: cpuSeries.length ? +(cpuSeries.reduce((a, b) => a + b, 0) / cpuSeries.length).toFixed(2) : null,
+        frameGapCount: frameGaps.length,
+        frameGapP95Ms: p95,
+      },
+    };
+    writeFileSync(join(outDir, 'perf-result.json'), JSON.stringify(result, null, 2));
+    console.log('[perf] ' + JSON.stringify(result.summary));
+    gracefulQuit();
+  }, durationMs);
 }
 
 // Diagnostic hook (DSH_PET_VERIFY=1): captures real window frames for GUI
@@ -324,6 +372,9 @@ function startTimers() {
     const r = machine.currentRect();
     const key = `${r.x},${r.y},${f.flip},${f.row},${f.col}`;
     if (key !== lastFrameKey) {
+      const now = Date.now();
+      if (perfFrameGaps && lastFramePushAt !== null) perfFrameGaps.push(now - lastFramePushAt);
+      lastFramePushAt = now;
       lastFrameKey = key;
       win.webContents.send('pet:frame', {
         sx: r.x, sy: r.y, sw: r.width, sh: r.height,

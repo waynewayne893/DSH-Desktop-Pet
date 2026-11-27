@@ -46,4 +46,20 @@
 | M3-T08 | 角色包导入校验/防御 | manifest.test 10 用例（路径穿越/执行文件注入/超大 manifest） | 全部拒载不崩溃 | **PASS** | manifest.test |
 | M3-T09 | Rei 接入准备 | docs/p3/P3_REI_ADAPTER_GUIDE.md | 规范就绪、不接素材、不标完成 | **DONE**（文档交付） | P3_REI_ADAPTER_GUIDE.md |
 
-## M4 稳定性/安全（规划）：见 GOAL_01_MASTER_PLAN §里程碑地图，随执行登记。
+## M4 稳定性/安全（2026-11-27 执行）
+
+| ID | 覆盖项 | 命令/方法 | 通过标准 | 结果 | 证据 |
+|---|---|---|---|---|---|
+| M4-T01 | 性能阈值先行 | docs/p4/P4_PERF_PLAN.md | 阈值测量前固化 | **DONE** | P4_PERF_PLAN |
+| M4-T02 | 性能实测（启动/内存/CPU/帧调度） | `DSH_PET_PERF=1` 60s 采样 | 全部阈值 PASS | **PASS**（CPU 0.2%、p95 85ms、RSS 平稳、启动 167ms） | P4_PERFORMANCE_REPORT §1 |
+| M4-T03a | 长时运行（缩短版 soak） | `DSH_PET_PERF=1 DSH_PET_PERF_MS=600000` | 10min RSS 增长 ≤30MB | **PASS**（+0.5MB）；**8h UNVERIFIED**（如实标注） | artifacts/m4/soak |
+| M4-T03b | 资源缺失故障（spritesheet） | 改名 spritesheet 后启动 | 拒载跳过、引擎降级其他角色不崩溃、可恢复 | **PASS**（pack-sprite-missing + registryIds 仅 asuka） | artifacts/m4/fault-missing.log |
+| M4-T03c | 安装包异常（损坏 tgz） | pnpm add 损坏 tgz | 明确失败、profile 依赖不被污染 | **PASS**（exit 1 + 日志；正常 tgz 复装成功） | artifacts/m4/corrupt-install.log |
+| M4-T03d | DSH 失效降级 | M3-T05 降级演练 | 自动回手动 | **PASS**（dshDegradeObserved=true） | artifacts/m3 verify 输出 |
+| M4-T04 | 安全与供应链审查 | npm audit + 依赖清单 + R1–R13 更新 | 0 漏洞；0 敏感入库文件；无阻断安全问题 | **PASS**（0 vulnerabilities；71 tracked 0 敏感） | docs/p4/P4_SECURITY_REVIEW.md |
+| M4-T05 | RC 打包 + 哈希清单 | `node scripts/build-rc.mjs` | RC 树+tgz+SHA256SUMS；不含未授权素材 | **PASS**（见 FINAL_REPORT §产物） | releases/（本地） |
+
+## 累计测试统计（2026-11-27）
+
+- 单元/集成测试：**78 用例全过**（plugin 33 / shared 27 / engine 18... 以 `node --test` 汇总为准），扫描门禁 0 命中。
+- 真机演练：M1 安装循环×3+M3 安装循环、降级演练、单实例、managed 27ms、损坏包、缺资源、soak 10min、GUI 证据 ×12 帧。
