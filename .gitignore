@@ -1,0 +1,37 @@
+# ==== 本地专用目录（不入库；来源说明见 references/README.md）====
+references/
+
+# ==== 第三方角色素材（EVA 同人衍生，仅限本地私有使用，严禁入库分发）====
+assets/
+
+# ==== 构建产物 / 发布包 / 试验区 / 本地运行数据 ====
+artifacts/
+releases/
+sandbox/
+*.tgz
+*.log
+*.tmp
+
+# ==== 依赖与运行时 ====
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+
+# ==== DSH profile / 本机运行状态（严禁入库）====
+.dsh/
+*.profile/
+
+# ==== 敏感凭据（严禁入库）====
+.env
+.env.*
+auth.json
+credentials*
+*token*
+*.pem
+*.key
+.secrets/
+
+# ==== OS 噪音 ====
+Thumbs.db
+.DS_Store
