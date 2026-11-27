@@ -21,6 +21,7 @@
 | 敏感扫描结果（0 命中） | `GIT_SECURITY_REVIEW.md` §1–§3 |
 | 版本节点规划 | `VERSION_INDEX.md` |
 | git 当前状态 | 本地：`git status --short --branch` → main 分支 0 提交、19 个未跟踪候选文件 |
+| 基线提交与推送（主控指令"推送分支"后执行） | Commit `646558f3dfef000943e5b3d6d55e57c2e9d42b12`（19 文件/873 行）；`git ls-remote origin refs/heads/main` 与本地 HEAD 一致；remote 已更正为规范名 `waynewayne893/DSH-Desktop-Pet`（记录见 GIT_INITIALIZATION_REPORT §8） |
 
 ## 3. P1（规划中的证据位，未产生）
 

@@ -58,3 +58,17 @@ $ git config --local --list             → 仅默认条目（repositoryformatve
 | 官方工具脚本（hatch-pet 等） | MSIX 专有组件，从未复制进本工作区，仓库内仅有文档级名称引用 |
 | 仓库自身许可 | 新增 `LICENSE` = All Rights Reserved，并显式排除第三方素材权利 |
 | 代码复用 | P1 插件将参照 GitManager/eva-skins 的**机制与规范**（结构模式），不复制其业务代码；两插件代码分别为用户自有（MIT for eva-skins 代码部分）——仍按"不引入业务代码"原则独立实现 |
+
+## 8. 推送执行记录（2026-11-27，主控指令"推送分支"）
+
+| 项 | 值 |
+|---|---|
+| 入库前复扫 | 0 命中（凭据模式 + 个人路径模式，与 GIT_SECURITY_REVIEW 同口径） |
+| 基线提交 | `646558f3dfef000943e5b3d6d55e57c2e9d42b12`（root-commit，19 文件 / 873 insertions） |
+| 提交信息 | `chore: initialize dsh-desktop-pet repo with P0 baseline and governance docs` |
+| 推送 | `git push -u origin main` 成功：`* [new branch] main -> main`，`main` 已跟踪 `origin/main` |
+| 远端核验 | `git ls-remote origin refs/heads/main` = `646558f…b12`，与本地 HEAD 一致；本地 0 ahead / 0 behind |
+| 仓库规范名 | **`waynewayne893/DSH-Desktop-Pet`**（GitHub 提示 repository moved——用户创建时采用大写形式；小写 URL 会重定向） |
+| remote 配置 | `origin = https://github.com/waynewayne893/DSH-Desktop-Pet.git`（已从小写 URL 更正为规范地址，消除重定向） |
+| Tag | `p0-baseline` 未创建（本轮指令仅"推送分支"；待主控明示后补） |
+| 隐私提示 | 仓库 Private 与否需用户网页确认；本会话仅完成推送，未核验仓库可见性设置 |
