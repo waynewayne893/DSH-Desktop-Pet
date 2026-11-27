@@ -1,0 +1,15 @@
+{
+  "name": "dsh-desktop-pet",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "description": "DSH Desktop Pet — independent pet engine + DSH Cordis adapter plugin + character pack system",
+  "scripts": {
+    "test": "node --test \"tests/plugin/*.test.mjs\"",
+    "scan": "node scripts/scan-secrets.mjs",
+    "pack:plugin": "npm pack ./src/plugin --pack-destination artifacts/m1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

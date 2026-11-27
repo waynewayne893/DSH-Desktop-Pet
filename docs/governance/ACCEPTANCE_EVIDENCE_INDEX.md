@@ -26,16 +26,17 @@
 | F02 扫描门禁 | `node scripts/scan-secrets.mjs` → 26 候选文件 0 命中 exit 0（首轮发现 3 处自身文档泄漏并已修正，过程记录于 GOAL_01_DECISION_LOG D4） |
 | F04 证据分级修正 | `docs/p0/P0_DSH_PLUGIN_CAPABILITY_MATRIX.md` §2.1 修正表（VERIFIED→HIST-RT/HIST-STATIC 分级 + 1 项降级 UNVERIFIED） |
 
-## 3. P1（规划中的证据位，未产生）
+## 3. P1 / GOAL-01 M1（2026-11-27 完成，证据就位）
 
-| 计划证据 | 计划位置 |
-|---|---|
-| pet-lab 隔离验证（desktop profile 哈希前后对照） | `docs/p1/P1_ISOLATION_REPORT.md` + `artifacts/p1/`（本地日志） |
-| 插件构建/安装/启停/卸载×3 循环记录 | `docs/p1/P1_TEST_REPORT.md` + `artifacts/p1/` |
-| tgz 与 SHA-256 清单 | `artifacts/p1/`（本地，清单哈希入库） |
-| 自动化测试命令/退出码/日志 | `docs/p1/P1_TEST_REPORT.md`（摘录入库，全量日志本地） |
-| 能力探针（浮窗/事件总线）三值结论 | `docs/p1/P1_CAPABILITY_PROBE.md` |
-| desktop profile 零影响证明 | P1_ISOLATION_REPORT（哈希对照表） |
+| 证据 | 位置 | 机器可核验方式 |
+|---|---|---|
+| pet-lab 隔离验证（desktop profile 哈希前后对照，三轮一致） | `docs/p1/P1_ISOLATION_REPORT.md` §2 + `artifacts/m1/desktop-profile-hashes-*.txt`（本地） | 重跑 `sha256sum` 对照报告内哈希表 |
+| 插件构建/安装/启停/卸载 ≥3 轮循环记录 | `docs/p1/P1_TEST_REPORT.md` §5 + `artifacts/m1/petlab-boot-cycle*.log`（本地，含 token 已 gitignore） | `dsh plugin --profile pet-lab add/remove` 重跑；`node --test` 回归 |
+| tgz 与 SHA-256 | `artifacts/m1/local-dsh-desktop-pet-0.1.0-alpha.1.tgz` = `fcc096f2a207a99e95b3d1239b05414146ddbb76a46dcd9810c207e9297897e6`；摘要入 P1_TEST_REPORT §3 | `sha256sum` + `tar -tzf` 对账白名单 |
+| 自动化测试命令/退出码 | `docs/p1/P1_TEST_REPORT.md` §1：`node --test "tests/plugin/*.test.mjs"` → exit 0，26 pass / 0 fail | 本地复跑 |
+| 能力探针（窗口/事件/卸载/监听）三值结论 | `docs/p1/P1_CAPABILITY_PROBE.md`（A=不存在；B=总线存在/状态事件无证据；C/D=存在） | pet-lab 启动后 curl `/dsh-desktop-pet/probe` 复测 |
+| 真机端点验证（health/version/state/probe 全 200） | `docs/p1/P1_TEST_REPORT.md` §4 | pet-lab 启动 + curl 复测 |
+| desktop profile 零影响证明 | P1_ISOLATION_REPORT §2（哈希对照表） | 同上哈希复跑 |
 
 ## 4. 登记规则
 

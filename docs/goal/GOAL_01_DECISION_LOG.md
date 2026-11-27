@@ -31,3 +31,17 @@
 **决策（事实记录）**：`dsh --version`=0.2.2-rc.5；CLI 支持 `--profile <name>` 启动任意 profile、`--from-default-profile <tpl>` 从内置模板重建 profile、`--patch <yml>` 启动级覆盖（不改 profile 文件）、`--dump-config(-schema)` 只读输出、`dsh plugin --profile <p> <pnpm-args>` 插件管理、`dsh headless/web/tui` 预置入口。
 **依据**：CLI --help 实测（PROJ-RT）。
 **影响**：M1 的 pet-lab 可由内置模板最小创建（不克隆 desktop）；启停/启用测试可用 `--patch` 与 profile 两条路径；`--dump-config-schema` 用于插件契约对齐。
+
+## D6（2026-11-27）｜M1 探针结论与插件路由安全边界
+**决策（事实记录 + 风险接受）**：
+- 探针 A：宿主未向插件暴露原生窗口 API（候选键全 access-thrown，PROJ-RT）→ 浮窗降级路径生效，架构 B 不变。
+- 探针 B：`events` 服务存在（tapable 风格 emit/on/dispatch/bail），但无已命名的 agent 状态事件 → M3 继续静态 dump 调查；此前状态源保持 MOCK/UNAVAILABLE，不虚构事件名。
+- 探针 C/D：`dsh plugin remove` 可用；webServer 仅绑定 127.0.0.1（netstat + CLI 拒绝通配 + 外部接口 curl exit 7 三证据）。
+- **风险记录**：插件 4 个只读端点不受宿主 `?token=` 围栏保护，本机任意进程可读。**接受理由**：载荷仅为最小状态元数据（结构上无会话正文/用户输入/文件内容），暴露面=仅本机进程；随机前缀不作为认证（红线维持）。缓解预留：M3 如需写操作，必须增加共享密钥校验，不得依赖前缀混淆。
+**依据**：P1_CAPABILITY_PROBE.md（全部 PROJ-RT/STATIC 实证）。
+**影响**：M3 通信层按"本机 HTTP 拉模式"实施，无需 IPC 备选；写通道设计须带显式凭证。
+
+## D7（2026-11-27）｜dsh CLI 自定义 profile 启动语法（事实记录）
+**决策（事实记录）**：自定义 profile 启动为 `dsh --profile <name> [options]`（app 已组合于 profile）；`dsh web` 仅等价 `dsh --profile web`，自定义 profile **不接受** `web` 位置参数（实测报 "too many arguments"）。
+**依据**：pet-lab cycle4 启动实测（PROJ-RT）。
+**影响**：恢复命令与自动化脚本按此语法执行。
