@@ -18,16 +18,18 @@
 | M1-T10 | 监听边界（仅本机） | netstat + CLI 帮助 + 外部接口 curl | 仅 127.0.0.1；外部连接失败 | **PASS**（bind `127.0.0.1:3080`；外部 curl exit 7；无 IPv6；CLI 拒绝通配） | P1_CAPABILITY_PROBE 探针 D |
 | M1-T11 | 探针 A（窗口）/B（事件） | 静态 + `/probe` 运行时枚举 | 三值结论 | **DONE**（A=不存在；B=总线存在/状态事件无证据；C/D 附加完成） | P1_CAPABILITY_PROBE |
 
-## M2 渲染引擎（规划）
+## M2 渲染引擎（2026-11-27 执行）
 
-| ID | 覆盖项 | 结果 |
-|---|---|---|
-| M2-T01 | 图集协议（布局/帧数/透明空格） | 待执行 |
-| M2-T02 | 动画状态机（优先级/回退/单次×3） | 待执行 |
-| M2-T03 | 缺失/损坏资源降级 | 待执行 |
-| M2-T04 | 单实例锁 | 待执行 |
-| M2-T05 | 设置损坏恢复默认 | 待执行 |
-| M2-T06 | Windows 真机窗口+动画运行证据（截图/录屏） | 待执行 |
-| M2-T07 | Asuka 素材哈希核验与本地加载 | 待执行 |
+| ID | 覆盖项 | 命令/方法 | 通过标准 | 结果 | 证据 |
+|---|---|---|---|---|---|
+| M2-T01 | 图集协议（布局/帧数/透明空格） | `node --test tests/shared/atlas.test.mjs` | 1536×2288/8×11/73 帧数学正确；padding 格不可绘制 | **PASS** | atlas.test 5/5 |
+| M2-T02 | 动画状态机（优先级/回退/单次×3/gaze/pause） | `node --test tests/shared/anim.test.mjs` | 瞬态 3 次回 idle；gaze 22.5° 就近；暂停冻结；padding 不绘制 | **PASS**（修复 tick 时序 + totalPlays 字段名两处真缺陷） | anim.test 11/11 |
+| M2-T03 | 缺失/损坏资源降级 | manifest 校验单测 + 真机扫描日志 | 非法 manifest 拒载不崩溃；哈希不符拒载 | **PASS**（真机曾实测 asuka manifest 被拒→引擎继续用占位包） | manifest.test 10/10 + engine log `pack-manifest-invalid` |
+| M2-T04 | 单实例锁 | 真机双启动 | 第二实例快速退出、第一存活 | **PASS**（第二实例 4ms 记录 second-exit） | engine-*.jsonl |
+| M2-T05 | 设置损坏恢复默认 | `node --test tests/engine/settings.test.mjs` | 损坏 JSON→defaults+recovered；未知键/越界值清理 | **PASS**（修复 loadSettings DI 默认参数缺陷） | settings.test 5/5 |
+| M2-T06 | Windows 真机窗口+动画证据 | `DSH_PET_VERIFY=1 npx electron src/pet-engine/main.js` | 真机窗口三角色 × 三帧互异截图 | **PASS**（9 帧证据，哈希互异） | docs/p2/P2_TECH_SELECTION.md §5 |
+| M2-T07 | Asuka 素材哈希核验与本地加载 | `node scripts/import-asuka-local.mjs …` + 真机加载 | 对账 SHA256SUMS.txt；校服/战斗服真实渲染 | **PASS**（51ecce00/0d402494 对账一致；双形态目检确认） | import 输出 + asuka-school/work/*.png |
+| M2-T08 | Managed Mode D1 契约（stdin EOF→自退） | `node sandbox/m2-managed/test-managed.mjs` | ownership 回写 + ≤3s 自退 | **PASS**（27ms 自退；修复 stdin resume 缺陷） | 测试输出（本文档提交时摘录） |
+| M2-T09 | Electron 能力 spike（D2 选型确认） | `npx electron scripts/spike-electron-capabilities.mjs` | 透明/置顶/穿透/托盘/单实例/DPI 全过 | **PASS**（scaleFactor 2.01；ready 167ms；内存基线 ~295MB） | artifacts/m2/spike-result.json |
 
 ## M3 联动与多角色（规划）→ M4 稳定性/安全（规划）：见 GOAL_01_MASTER_PLAN §里程碑地图，随执行登记。

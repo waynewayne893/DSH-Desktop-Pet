@@ -21,7 +21,7 @@ $DSH_CMD = "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bi
 ## 固定事实（免重查）
 
 - 仓库：https://github.com/waynewayne893/DSH-Desktop-Pet（Private，main=7da4db7…）
-- 开发分支：phase/goal-01-v0.1.0
+- 开发分支：phase/goal-01-v0.1.0；M1=`d04015b`
 - DSH 0.2.2-rc.5；`inject=["webServer"]` 是 Cordis 服务注入的正确写法（eva-skins 实证，HIST-RT）
 - 路由挂载用 `kind:"prefix"` 单挂载+内部分发；`kind:"exact"` 两段路由宿主不解析（PROJ-RT）
 - Cordis ctx 未知键访问会抛异常（fiber 代理）：任何 ctx 探查必须 try/catch 包裹
@@ -30,7 +30,11 @@ $DSH_CMD = "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bi
 - desktop profile 四文件哈希基线：`artifacts/m1/desktop-profile-hashes-*.txt`（本地）；三轮实测一致
 - pet-lab 终态：插件已卸载、patch 行 disabled（安全态）；M3 重测时先 add tgz 再改行启用
 - 素材：Asuka 源=Desktop\Codex_Asuka\delivery\asuka-v2_20261026\（SHA256SUMS.txt 对账）；assets/ 不入库
-- M2 选型：Electron（D2）；spike 未跑，跑完前不写"已确认"
+- **M2 引擎**：Electron 45.5.0 锁定；引擎入口 `src/pet-engine/main.js`；GUI 证据开关 `DSH_PET_VERIFY=1`（自动截帧后退出）
+- 引擎 userData = `<APPDATA>\dsh-desktop-pet`（代码内 setPath 钉定；settings.json + logs/engine-*.jsonl 在此）
+- piped-stdio 场景 spawn 必须用 `node_modules/electron/dist/electron.exe` 直接调用（Windows 拒绝 .cmd + 管道组合）
+- 暂停模式管道 stdin 不发 `end` → watchParentStdin 已 resume（D1 27ms 自退实测）
+- 引擎动画调度 draw-then-advance；瞬态动画 repeat 计数在 transient 实例上（`transient.totalPlays`）
 
 ## 安全限制速查
 

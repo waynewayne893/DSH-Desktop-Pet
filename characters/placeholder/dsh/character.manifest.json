@@ -1,0 +1,102 @@
+{
+  "$schema": "dsh-desktop-pet/character-manifest-v1",
+  "id": "placeholder",
+  "displayName": "占位角色（原创几何）",
+  "version": "1.0.0",
+  "packFormat": {
+    "spriteVersionNumber": 2,
+    "spritesheet": "pack/spritesheet.png"
+  },
+  "atlas": {
+    "cell": {
+      "width": 192,
+      "height": 208
+    },
+    "framesPerRow": [
+      6,
+      8,
+      8,
+      4,
+      5,
+      8,
+      6,
+      6,
+      6,
+      8,
+      8
+    ],
+    "neutralCell": [
+      0,
+      6
+    ]
+  },
+  "states": {
+    "fallback": {
+      "row": 0,
+      "loop": true
+    },
+    "idle": {
+      "row": 0,
+      "loop": true
+    },
+    "moving": {
+      "row": 1,
+      "loop": true,
+      "flipForLeft": true
+    },
+    "waving": {
+      "row": 3,
+      "loop": false,
+      "repeat": 3
+    },
+    "jumping": {
+      "row": 4,
+      "loop": false,
+      "repeat": 3
+    },
+    "error": {
+      "row": 5,
+      "loop": false,
+      "repeat": 3
+    },
+    "waiting": {
+      "row": 6,
+      "loop": true
+    },
+    "working": {
+      "row": 7,
+      "loop": true
+    },
+    "review": {
+      "row": 8,
+      "loop": false,
+      "repeat": 3
+    },
+    "gaze": {
+      "rows": [
+        9,
+        10
+      ],
+      "driver": "pointer",
+      "sectorDegrees": 22.5
+    }
+  },
+  "window": {
+    "scale": 1.0,
+    "anchor": "bottom-center",
+    "opacity": 1.0
+  },
+  "interaction": {
+    "drag": true,
+    "click": {
+      "state": "waving"
+    },
+    "doubleClick": {
+      "state": "jumping"
+    },
+    "idleTimeoutSeconds": 90
+  },
+  "requirements": {
+    "minEngine": "0.1.0"
+  }
+}

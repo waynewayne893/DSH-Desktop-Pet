@@ -38,7 +38,19 @@
 | 真机端点验证（health/version/state/probe 全 200） | `docs/p1/P1_TEST_REPORT.md` §4 | pet-lab 启动 + curl 复测 |
 | desktop profile 零影响证明 | P1_ISOLATION_REPORT §2（哈希对照表） | 同上哈希复跑 |
 
-## 4. 登记规则
+## 4. P2–P3 / GOAL-01 M2（2026-11-27 完成，证据就位）
+
+| 证据 | 位置 | 机器可核验方式 |
+|---|---|---|
+| Electron 能力 spike（D2 确认） | `docs/p2/P2_TECH_SELECTION.md` §1 + `artifacts/m2/spike-result.json`（本地） | `npx electron scripts/spike-electron-capabilities.mjs` 复现 |
+| 自动化测试 61/61（atlas 5 / anim 11 / manifest 10 / settings 5 / managed 6 / plugin 26... 共 61） | `node --test "tests/shared/*.test.mjs" "tests/engine/*.test.mjs" "tests/plugin/*.test.mjs"` → exit 0 | 本地复跑 |
+| Asuka 双形态 SHA-256 对账 | `node scripts/import-asuka-local.mjs "<delivery>"` 输出（51ecce00…/0d402494… 与 SHA256SUMS.txt 一致） | 重跑导入脚本 |
+| 真机 GUI 证据 ×9（占位/校服/战斗服 × gaze/idle/waving 三帧互异） | `docs/p2/P2_TECH_SELECTION.md` §5 + `artifacts/m2/*.png`（本地） | `DSH_PET_VERIFY=1 npx electron src/pet-engine/main.js` 复现 + 哈希对照 |
+| Managed Mode D1 契约（ownership 回写 + stdin EOF 自退 27ms） | `sandbox/m2-managed/test-managed.mjs` 输出 | 重跑脚本 |
+| 单实例拒斥（第二实例 4ms 退出） | `artifacts/m2/single-instance-*.log` + engine-*.jsonl `single-instance-second-exit` | 双启动复现 |
+| 占位角色包（原创几何，入库） | `characters/placeholder/`（1536×2288，同协议） | `python -I scripts/gen-placeholder-character.py` 复现 |
+
+## 5. 登记规则
 
 1. 每阶段结项时由执行方更新本索引；证据文件本体存 `artifacts/<阶段>/`（本地不入库），**入库的是摘要与哈希**。
 2. 任何验收结论必须能从本索引追溯到至少一条机器输出（命令+退出码、哈希对照、测试日志摘录）。
