@@ -215,3 +215,91 @@ test('G02-F03: error transient via DSH also clears when finished', () => {
   assert.equal(c.animDesire.transientKey, null);
   assert.equal(c.machine.currentFrame().state, 'idle');
 });
+
+// ---------- GOAL-REI-01 DUAL-PACK-HOTFIX: T1 identity + T2 direction regressions ----------
+
+const REI_STATES = JSON.parse(JSON.stringify(STATES));
+REI_STATES.movingLeft = { row: 2, loop: true }; // real left-walk frames (Rei)
+
+function dualPacks() {
+  return [
+    { packId: 'asuka-school', characterId: 'asuka', characterLabel: '明日香', formLabel: '校服', isWorkForm: false, manifest: { states: STATES }, layout: createAtlasLayout() },
+    { packId: 'asuka-work', characterId: 'asuka', characterLabel: '明日香', formLabel: '白色战斗服', isWorkForm: true, manifest: { states: STATES }, layout: createAtlasLayout() },
+    { packId: 'rei-school', characterId: 'rei', characterLabel: '绫波丽', formLabel: '校服', isWorkForm: false, manifest: { states: REI_STATES }, layout: createAtlasLayout() },
+    { packId: 'rei-white', characterId: 'rei', characterLabel: '绫波丽', formLabel: '白色战斗服', isWorkForm: true, manifest: { states: REI_STATES }, layout: createAtlasLayout() },
+    { packId: 'rei-black', characterId: 'rei', characterLabel: '绫波丽', formLabel: '黑色战斗服', isWorkForm: true, manifest: { states: REI_STATES }, layout: createAtlasLayout() },
+  ];
+}
+
+test('T1: five-form registry — character identity grouping (asuka/rei)', () => {
+  const c = createPetController({ packs: dualPacks(), initialPackId: 'asuka-school' });
+  assert.equal(c.activePackId, 'asuka-school');
+  const seen = new Set();
+  for (const id of ['rei-school', 'rei-white', 'rei-black', 'asuka-work']) {
+    c.setManualForm(id);
+    seen.add(c.activePackId);
+  }
+  assert.equal(seen.size, 4); // all five forms reachable (four switches)
+});
+
+test('T1: Rei work-form preference — default white, user preference black honored', () => {
+  const c = createPetController({ packs: dualPacks(), initialPackId: 'rei-school' });
+  c.applyDshState(SNAP('WORKING')); // working edge -> auto work form
+  assert.equal(c.activePackId, 'rei-white', 'default work form = first declared work form (white)');
+  c.applyDshState(SNAP('IDLE'));
+  c.setWorkFormPreference('rei-black'); // user prefers black
+  c.applyDshState(SNAP('WORKING'));
+  assert.equal(c.activePackId, 'rei-black', 'user work-form preference honored');
+  c.applyDshState(SNAP('IDLE'));
+  assert.equal(c.activePackId, 'rei-school', 'end of work -> school restored');
+});
+
+test('T1: working state preserved across cross-character switches (dual)', () => {
+  const c = createPetController({ packs: dualPacks(), initialPackId: 'asuka-school' });
+  c.applyDshState(SNAP('WORKING'));
+  c.setManualForm('rei-school'); // cross-character switch mid-work
+  assert.equal(c.machine.currentFrame().state, 'working');
+  c.applyDshState(SNAP('WORKING')); // repeat poll must not fight the manual choice
+  assert.equal(c.activePackId, 'rei-school');
+  assert.equal(c.machine.currentFrame().state, 'working');
+});
+
+test('T1: restart restore — controller rebuilt from persisted formId keeps character', () => {
+  // simulate restart: fresh controller with the persisted formId
+  const c = createPetController({ packs: dualPacks(), initialPackId: 'rei-white' });
+  assert.equal(c.activePackId, 'rei-white');
+  assert.equal(c.machine.currentFrame().state, 'idle');
+});
+
+test('T2: Rei real left-walk frames used on explicit left direction (no mirror)', () => {
+  const c = createPetController({ packs: dualPacks(), initialPackId: 'rei-school' });
+  c.machine.setBase('moving');
+  c.machine.setMoveDirection('left');
+  const f = c.machine.currentFrame();
+  assert.equal(f.row, 2, 'real left-walk row (movingLeft)');
+  assert.equal(f.flip, false, 'real frames need no mirror');
+  c.machine.setMoveDirection('right');
+  assert.equal(c.machine.currentFrame().row, 1, 'right uses running-right row');
+  assert.equal(c.machine.currentFrame().flip, false);
+});
+
+test('T2: Asuka (no movingLeft row) mirrors on explicit left', () => {
+  const c = controller(); // asuka-only packs (no movingLeft def)
+  c.machine.setBase('moving');
+  c.machine.setMoveDirection('left');
+  const f = c.machine.currentFrame();
+  assert.equal(f.flip, true, 'legacy mirror mechanism retained');
+  c.machine.setMoveDirection('right');
+  assert.equal(c.machine.currentFrame().flip, false);
+});
+
+test('T1: single-form Rei (school only) keeps form during work — not a failure', () => {
+  const c = createPetController({
+    packs: dualPacks().filter((p) => p.packId === 'rei-school'),
+    initialPackId: 'rei-school',
+  });
+  const r = c.applyDshState(SNAP('WORKING'));
+  assert.equal(r.packSwitched, false);
+  assert.equal(c.activePackId, 'rei-school');
+  assert.equal(c.machine.currentFrame().state, 'working'); // work animation plays in current form
+});

@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const RC = 'dsh-desktop-pet-0.2.0-rc.1';
+const RC = 'dsh-desktop-pet-0.2.0-rc.2';
 const OUT = join(ROOT, 'releases', RC);
 
 // RC content whitelist — explicit, no globs that could pull local-only material
@@ -33,6 +33,8 @@ const COPY_LIST = [
   ['characters/placeholder', 'characters/placeholder'],
   ['scripts/scan-secrets.mjs', 'scripts/scan-secrets.mjs'],
   ['scripts/import-asuka-local.mjs', 'scripts/import-asuka-local.mjs'],
+  ['scripts/import-rei-local.mjs', 'scripts/import-rei-local.mjs'],
+  ['scripts/compose-rei-atlas.py', 'scripts/compose-rei-atlas.py'],
   ['scripts/gen-placeholder-character.py', 'scripts/gen-placeholder-character.py'],
   ['scripts/spike-electron-capabilities.mjs', 'scripts/spike-electron-capabilities.mjs'],
   ['docs/guides/USER_GUIDE.md', 'docs/USER_GUIDE.md'],
@@ -98,6 +100,22 @@ writeFileSync(join(OUT, 'start-pet.cmd'), [
   'start "" "node_modules\\electron\\dist\\electron.exe" "src\\pet-engine\\main.js"',
   'exit /b 0',
   '', '',].join('\r\n'));
+writeFileSync(join(OUT, 'import-rei.cmd'), [
+  '@echo off',
+  'setlocal EnableExtensions',
+  'set "RC_DIR=%~dp0"',
+  'cd /d "%RC_DIR%"',
+  'if "%~1"=="" (echo usage: import-rei.cmd "<review-center-dir>" & exit /b 1)',
+  'where node >nul 2>nul || (echo [import-rei] FAIL: Node.js required & exit /b 1)',
+  'where python >nul 2>nul || (echo [import-rei] FAIL: Python 3 required for atlas compositing & exit /b 1)',
+  'python -c "import PIL" 2>nul || (echo [import-rei] FAIL: Pillow not available. Install Pillow into your own Python environment; this script makes no global changes. & exit /b 1)',
+  'node scripts\import-rei-local.mjs "%~1"',
+  'if errorlevel 1 (echo [import-rei] FAIL: see output above & exit /b 1)',
+  'echo [import-rei] OK: 3 Rei forms imported (CANDIDATE material, local only).',
+  'exit /b 0',
+  '', '',].join(String.fromCharCode(13, 10)));
+
+
 writeFileSync(join(OUT, 'import-asuka.cmd'), [
   '@echo off',
   'REM OPTIONAL: import YOUR locally owned Asuka assets (EVA derivative, private use only, never redistributed)',

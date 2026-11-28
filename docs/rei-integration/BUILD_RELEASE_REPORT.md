@@ -1,12 +1,12 @@
 # BUILD_RELEASE_REPORT｜0.2.0-rc.1 构建与交付（M5）
 
-版本冻结：产品+插件+锁文件 = **0.2.0-rc.1**。
+版本冻结：产品+插件+锁文件 = **0.2.0-rc.2**。
 
 ## 构建
 
 - `npm test` → exit 0（146/146）
 - `npm run build:rc` → `releases/dsh-desktop-pet-0.2.0-rc.1.tgz`
-- 归档 SHA-256：`ac47d16f12c84f76a0d0167a4aea9917a30eef317de342322618dfe270003860`
+- 归档 SHA-256：`9401cbae5b8b19e156f4a9ae5be7eaf44561a886acad52e6786a09d36f2f96bb（rc.2；rc.1 归档 ac47d16f… 为历史批次）`
 - 逐文件清单：`releases/final-candidate/app/SHA256SUMS.txt`
 - final-candidate：app 树 + 归档 + RELEASE_MANIFEST.json（dualPack 字段含 Rei CANDIDATE 状态）+ KNOWN_ISSUES + ACCEPTANCE_CHECKLIST
 

@@ -139,12 +139,15 @@ test('fallback row used when base def missing', () => {
   assert.equal(m.currentFrame().row, 0);
 });
 
-test('flip flag for moving-left variant', () => {
+test('FINAL-HOTFIX T2: moving flip only with explicit left direction (no unconditional flip)', () => {
   const states = { ...MANIFEST_STATES };
   const m = createAnimMachine({ states, layout: createAtlasLayout(), clock: () => 0 });
   m.setBase('moving');
-  const f = m.currentFrame();
-  assert.equal(f.flip, true); // moving with flipForLeft -> flip (direction selection done by caller)
+  assert.equal(m.currentFrame().flip, false); // default: right row, unmirrored
+  m.setMoveDirection('left');
+  assert.equal(m.currentFrame().flip, true); // Asuka compat: explicit left -> mirror
+  m.setMoveDirection(null);
+  assert.equal(m.currentFrame().flip, false);
 });
 
 // ---------- GOAL-03 M1 / G02-F03: tick() rect coherence ----------

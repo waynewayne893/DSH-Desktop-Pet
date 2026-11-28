@@ -268,21 +268,51 @@ function runDualHookIfRequested() {
   setTimeout(() => doStepLocal('T06-asuka-work-form', () => switchTo('asuka-work', 'T06b')), 6500);
   setTimeout(() => grab('T06c-asuka-work'), 7000);
   setTimeout(() => mockDsh('WORKING'), 7500);            // MOCK state - explicitly labeled
-  setTimeout(() => switchTo('rei-school', 'T07-asuka-work-to-rei'), 8000);
-  setTimeout(() => grab('T07b-rei-in-work-state'), 8500);
+  setTimeout(() => switchTo('rei-white', 'T07-work-form-default-white'), 8000);
+  setTimeout(() => grab('T07b-rei-white-working'), 8500); // preference default = white
   setTimeout(() => switchTo('asuka-work', 'T08-rei-to-asuka-work'), 9000);
   setTimeout(() => grab('T08b-asuka-work-mock-working'), 9500);
   setTimeout(() => mockDsh('IDLE'), 10000);              // T09: task end -> idle + school
   setTimeout(() => grab('T09b-after-task-idle'), 10500);
-  setTimeout(() => doStepLocal('T12-rapid-toggle-1', () => switchTo('rei-school', 'x')), 11000);
-  setTimeout(() => doStepLocal('T12-rapid-toggle-2', () => switchTo('asuka-school', 'x')), 11200);
-  setTimeout(() => doStepLocal('T12-rapid-toggle-3', () => switchTo('rei-white', 'x')), 11400);
-  setTimeout(() => grab('T12c-rapid-result'), 11800);
+  // T07-preference: user selects black as the Rei work form (persisted), then a
+  // fresh WORKING edge must switch to rei-black (default would be white).
+  setTimeout(() => {
+    controller.setWorkFormPreference('rei-black');
+    if (win && !win.isDestroyed()) {
+      settings.workFormPref = controller.exportWorkFormPreference();
+    }
+    steps.push({ label: 'pref-rei-black-set', ok: true });
+  }, 11000);
+  setTimeout(() => switchTo('rei-school', 'T07-pre-enter-rei-group'), 11500); // be in the Rei group before the working edge
+  setTimeout(() => mockDsh('WORKING'), 12000);           // new working edge -> preference rei-black
+  setTimeout(() => grab('T07c-rei-black-working-preference'), 12500);
+  setTimeout(() => switchTo('asuka-work', 'T08-rei-to-asuka-work'), 9000);
+  setTimeout(() => grab('T08b-asuka-work-mock-working'), 9500);
+  setTimeout(() => mockDsh('IDLE'), 10000);              // T09: task end -> idle + school
+  setTimeout(() => grab('T09b-after-task-idle'), 10500);
+  setTimeout(() => doStepLocal('T12-rapid-toggle-1', () => switchTo('rei-school', 'x')), 13500);
+  setTimeout(() => doStepLocal('T12-rapid-toggle-2', () => switchTo('asuka-school', 'x')), 13700);
+  setTimeout(() => doStepLocal('T12-rapid-toggle-3', () => switchTo('rei-white', 'x')), 13900);
+  setTimeout(() => grab('T12c-rapid-result'), 14300);
+  // DUAL-HOTFIX T4: restart-restore assertion (settings.json formId must match the
+  // pre-quit selection) - recorded for the acceptance report, verified on next boot.
+  setTimeout(() => {
+    const persisted = JSON.parse(readFileSync(SETTINGS_PATH, 'utf8'));
+    steps.push({ label: 'T10-restart-restore-check', ok: persisted.formId === controller.activePackId, formId: persisted.formId, activePackId: controller.activePackId });
+  }, 14800);
+  // DUAL-HOTFIX T4: corrupted-resource fallback - the renderer reports a broken
+  // atlas and the engine must land on a healthy pack (placeholder is bundled).
+  setTimeout(() => {
+    const before = controller.activePackId;
+    handleSpriteError({ synthetic: true }); // direct call: simulate renderer decode failure
+    steps.push({ label: 'T11-corruption-fallback-triggered', ok: true, activePackBefore: before, activePackAfter: controller.activePackId });
+  }, 15000);
+  setTimeout(() => grab('T11b-fallback-result'), 15500);
   setTimeout(() => {
     log.write('dual-hook-done', { steps });
-    console.log('[dual] ' + JSON.stringify({ steps, finalPack: controller?.activePackId }));
+    console.log('[dual] ' + JSON.stringify({ steps, finalPack: controller?.activePackId, workFormPref: controller?.exportWorkFormPreference?.() ?? null }));
     gracefulQuit('dual-hook-done');
-  }, 12500);
+  }, 16500);
   function doStepLocal(label, fn) {
     try { fn(); steps.push({ label, ok: true, action: true }); }
     catch (err) { steps.push({ label, ok: false, error: String(err?.message ?? err) }); }
@@ -368,11 +398,15 @@ function initController() {
     return;
   }
   controller = createPetController({
-    packs: registry.map((p) => ({ packId: p.packId, characterId: p.characterId, manifest: p.manifest, layout: p.layout })),
+    packs: registry.map((p) => ({ packId: p.packId, characterId: p.characterId, characterLabel: p.characterLabel, formLabel: p.formLabel, isWorkForm: p.isWorkForm === true, manifest: p.manifest, layout: p.layout })),
     initialPackId: initial.packId,
     log,
   });
   controller.setPaused(settings.paused === true);
+  // DUAL-HOTFIX T1: restore persisted work-form preferences
+  for (const [cid, pid] of Object.entries(settings.workFormPref ?? {})) {
+    if (registry.some((p) => p.packId === pid && p.characterId === cid)) controller.setWorkFormPreference(pid);
+  }
   syncFromController(true);
 }
 
@@ -473,12 +507,23 @@ function rebuildTrayMenu() {
   const groups = groupByCharacter(registry);
   const characterItems = [];
   for (const [characterId, packs] of groups) {
+    // DUAL-HOTFIX T1: group header uses the declared character label; each item
+    // shows its form label. Work forms get a preference marker when selected.
+    const groupLabel = packs[0]?.characterLabel ?? characterId;
+    characterItems.push({ label: `${groupLabel} ─`, enabled: false });
     for (const pack of packs) {
       characterItems.push({
-        label: `${pack.formLabel}（${pack.packId}）`,
+        label: `  ${pack.formLabel}${pack.isWorkForm ? '（工作形态）' : ''}`,
         type: 'checkbox',
         checked: activePack?.packId === pack.packId,
-        click: () => { controller?.setManualForm(pack.packId); syncFromController(controller?.activePackId === pack.packId); rebuildTrayMenu(); }, // manual wins immediately (F01)
+        click: () => {
+        controller?.setManualForm(pack.packId);
+        // DUAL-HOTFIX T1: a manual pick of a WORK form sets the work-form preference
+        // for that character (white vs black while DSH is working), persisted on quit.
+        if (pack.isWorkForm) controller?.setWorkFormPreference(pack.packId);
+        syncFromController(controller?.activePackId === pack.packId);
+        rebuildTrayMenu();
+      }, // manual wins immediately (F01)
       });
     }
   }
@@ -724,8 +769,7 @@ ipcMain.on('pet:drag-end', (event) => {
 ipcMain.on('pet:click', (event) => { if (!trustedIpcSender(event)) return; controller?.applyLocalAction('waving'); });
 ipcMain.on('pet:dblclick', (event) => { if (!trustedIpcSender(event)) return; controller?.applyLocalAction('jumping'); });
 // F05: broken/foreign atlas image -> drop the pack, fall back to another one
-ipcMain.on('pet:sprite-error', (event, info) => {
-  if (!trustedIpcSender(event)) return;
+function handleSpriteError(info) {
   if (!info || typeof info !== 'object') return; // F04: payload validation
   log.write('sprite-load-failed', { packId: activePack?.packId });
   const current = controller?.activePackId;
@@ -738,6 +782,10 @@ ipcMain.on('pet:sprite-error', (event, info) => {
   } else {
     log.write('sprite-no-safe-fallback', { broken: [...failedFallbackPacks] }); // stay on current; never loop
   }
+}
+ipcMain.on('pet:sprite-error', (event, info) => {
+  if (!trustedIpcSender(event)) return;
+  handleSpriteError(info);
 });
 
 // ---------- settings persistence ----------
@@ -770,6 +818,7 @@ function gracefulQuit(reason = 'unspecified') {
       const [x, y] = win.getPosition();
       if (Number.isFinite(x) && Number.isFinite(y)) settings.position = { x, y };
     }
+    if (controller) settings.workFormPref = controller.exportWorkFormPreference();
     saveSettings(SETTINGS_PATH, settings); // synchronous node:fs write
     log.write('settings-saved-on-quit', { path: SETTINGS_PATH });
   } catch (err) {

@@ -20,7 +20,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   paused: false,
   gazeEnabled: true,
   stateSource: 'manual',                   // manual | dsh (M3)
-  stateUrl: null,                          // F03: configurable state endpoint; null = default loopback URL
+  stateUrl: null,                          // F03: configurable state endpoint
+  workFormPref: {},                        // DUAL-HOTFIX T1: characterId -> preferred work packId                          // F03: configurable state endpoint; null = default loopback URL
 });
 
 const SCALE_MIN = 0.5, SCALE_MAX = 2.0;
@@ -44,6 +45,12 @@ export function sanitizeSettings(input) {
   if (typeof s.paused === 'boolean') out.paused = s.paused;
   if (typeof s.gazeEnabled === 'boolean') out.gazeEnabled = s.gazeEnabled;
   if (s.stateSource === 'manual' || s.stateSource === 'dsh') out.stateSource = s.stateSource;
+  // DUAL-HOTFIX T1: work-form preference map (characterId -> packId, strings only)
+  if (s.workFormPref && typeof s.workFormPref === 'object' && !Array.isArray(s.workFormPref)) {
+    for (const [k, v] of Object.entries(s.workFormPref)) {
+      if (/^[a-z0-9-]{2,32}$/.test(k) && typeof v === 'string' && /^[a-z0-9-]{2,32}$/.test(v)) out.workFormPref[k] = v;
+    }
+  }
   // F03: configurable state endpoint — loopback-only http(s) URL or null (default)
   if (typeof s.stateUrl === 'string' && s.stateUrl.length > 0 && s.stateUrl.length <= 512) {
     try {

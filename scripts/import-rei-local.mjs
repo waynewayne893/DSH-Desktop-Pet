@@ -33,9 +33,9 @@ const OUTDIR = outIdx >= 0 ? process.argv[outIdx + 1] : join(dirname(fileURLToPa
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MEDIA = join(REVIEW, 'media');
 const FORMS = [
-  { dir: 'rei-school', id: 'rei-school', displayName: '绫波丽·校服' },
-  { dir: 'rei-white', id: 'rei-white', displayName: '绫波丽·白色战斗服' },
-  { dir: 'rei-black', id: 'rei-black', displayName: '绫波丽·黑色战斗服' },
+  { dir: 'rei-school', id: 'rei-school', displayName: '绫波丽·校服', character: { id: 'rei', label: '绫波丽', formLabel: '校服' } },
+  { dir: 'rei-white', id: 'rei-white', displayName: '绫波丽·白色战斗服', character: { id: 'rei', label: '绫波丽', formLabel: '白色战斗服', workForm: true } },
+  { dir: 'rei-black', id: 'rei-black', displayName: '绫波丽·黑色战斗服', character: { id: 'rei', label: '绫波丽', formLabel: '黑色战斗服', workForm: true } },
 ];
 
 const FRAMES_PER_ROW = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8]; // v2 extended, re-derived in M1
@@ -89,6 +89,7 @@ for (const form of FORMS) {
     window: { scale: 1.0, anchor: 'bottom-center', opacity: 1.0 },
     interaction: { drag: true, click: { state: 'waving' }, doubleClick: { state: 'jumping' }, idleTimeoutSeconds: 90 },
     requirements: { minEngine: '0.1.0' },
+    character: form.character, // DUAL-HOTFIX T1: declared identity (grouping/work-form)
     assets_integrity: { 'pack/spritesheet.png': sha },
     source: {
       origin: 'Rei Desktop Pet project rei-review-center-v1.0 (local read-only import)',

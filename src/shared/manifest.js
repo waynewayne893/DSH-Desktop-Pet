@@ -13,6 +13,7 @@ const ID_RE = /^[a-z0-9-]{2,32}$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const KNOWN_TOP_KEYS = Object.freeze([
   '$schema', 'id', 'displayName', 'version', 'packFormat', 'atlas', 'states', 'window', 'interaction', 'requirements', 'assets_integrity', 'source',
+  'character', // DUAL-PACK-HOTFIX T1: declared identity { id, label, formLabel, workForm? }
 ]);
 const KNOWN_STATE_KEYS = Object.freeze([
   'fallback', 'idle', 'working', 'error', 'waiting', 'review', 'moving', 'movingLeft', 'waving', 'jumping', 'gaze',
@@ -103,6 +104,19 @@ export function validateManifest(m) {
         if (typeof file !== 'string' || file.includes('..') || file.includes('\\') || /^[a-zA-Z]:/.test(file)) fail(`assets_integrity key looks unsafe: ${file}`);
         if (!/^[0-9a-f]{64}$/.test(hash)) fail(`assets_integrity[${file}] must be 64-hex sha256`);
       }
+    }
+  }
+
+  // character identity (DUAL-PACK-HOTFIX T1): declared grouping beats filename regex.
+  // { id: 'rei', label: '绫波丽', formLabel: '黑色战斗服', workForm?: true }
+  const chr = m.character;
+  if (chr !== undefined) {
+    if (!chr || typeof chr !== 'object' || Array.isArray(chr)) fail('character must be an object');
+    else {
+      if (typeof chr.id !== 'string' || !ID_RE.test(chr.id)) fail('character.id must match ' + ID_RE);
+      if (chr.label !== undefined && (typeof chr.label !== 'string' || chr.label.length === 0 || chr.label.length > 64)) fail('character.label must be 1..64 chars');
+      if (chr.formLabel !== undefined && (typeof chr.formLabel !== 'string' || chr.formLabel.length > 32)) fail('character.formLabel must be a string <=32 chars');
+      if (chr.workForm !== undefined && typeof chr.workForm !== 'boolean') fail('character.workForm must be boolean');
     }
   }
 

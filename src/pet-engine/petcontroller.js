@@ -46,6 +46,7 @@ export function createPetController({ packs, initialPackId, machineFactory = cre
   let paused = false;
   let dshWorking = false;      // last auto-rule working flag
   let manualFormId = activePackId; // last explicit user choice
+  const workFormPreference = {}; // characterId -> preferred work packId (T1, default: first declared work form)
   let machine = null;
 
   function buildMachine(pack) {
@@ -149,13 +150,32 @@ export function createPetController({ packs, initialPackId, machineFactory = cre
       return { state, animDesire: { ...animDesire }, packSwitched: packSwitch?.switched === true, packId: activePackId };
     },
 
-    /** Auto costume rule: working-class states use the work pack; otherwise the school/default pack. */
+    /** Auto costume rule (T1): working-class states use the character's work form
+     *  (declared via manifest.character.workForm, preference via setWorkFormPreference),
+     *  otherwise the school/default form. Single-form characters: no auto switching. */
     resolveAutoForm() {
       const forms = packs.filter((p) => p.characterId === byId.get(activePackId).characterId);
-      const hasSchool = forms.find((p) => /school|校服|default/.test(p.packId));
-      const hasWork = forms.find((p) => /work|战斗/.test(p.packId));
+      const hasSchool = forms.find((p) => p.isWorkForm === false) ?? forms.find((p) => !p.isWorkForm && /school|校服|default/.test(p.packId)) ?? forms.find((p) => !p.isWorkForm);
+      // T1: user work-form preference wins; default = first declared work form
+      const prefId = workFormPreference[byId.get(activePackId).characterId];
+      const hasWork = (prefId && forms.find((p) => p.packId === prefId && p.isWorkForm)) ?? forms.find((p) => p.isWorkForm === true) ?? forms.find((p) => p.isWorkForm !== false && /work|战斗/.test(p.packId));
       if (!hasSchool || !hasWork) return null; // single-form character: no auto switching
       return dshWorking ? hasWork.packId : hasSchool.packId;
+    },
+
+    /** T1: user work-form preference per character (persisted by the caller). */
+    setWorkFormPreference(packId) {
+      const pack = byId.get(packId);
+      if (!pack) return false;
+      workFormPreference[pack.characterId] = pack.packId;
+      return true;
+    },
+    getWorkFormPreference(characterId) {
+      return workFormPreference[characterId] ?? null;
+    },
+    /** T1: snapshot for persistence (caller merges into settings.workFormPref). */
+    exportWorkFormPreference() {
+      return { ...workFormPreference };
     },
   };
 

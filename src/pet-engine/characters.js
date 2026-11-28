@@ -222,8 +222,12 @@ export function scanPackRoots(roots, log = { write() {} }) {
       }
       registry.push({
         packId: manifest.id,
-        characterId: manifest.id.replace(/-(school|work|uniform|battle|default)$/,'') || manifest.id,
-        formLabel: formLabelOf(manifest),
+        // DUAL-PACK-HOTFIX T1: declared identity wins; legacy filename-regex kept
+        // for backward compatibility with packs that predate the character section.
+        characterId: (manifest.character && manifest.character.id) || manifest.id.replace(/-(school|work|uniform|battle|default)$/, '') || manifest.id,
+        characterLabel: (manifest.character && manifest.character.label) || null,
+        formLabel: (manifest.character && manifest.character.formLabel) || formLabelOf(manifest),
+        isWorkForm: manifest.character ? manifest.character.workForm === true : /work|战斗/.test(manifest.id + (manifest.displayName || '')),
         manifest,
         manifestPath,
         spritePath,

@@ -54,6 +54,7 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
   let baseFrame = 0;
   let gazeAngle = null; // degrees, 0 = right? Convention: 0°=east, CCW positive (math) — GUI calibrated
   let paused = false;
+  let moveDirection = null; // FINAL-HOTFIX T2: explicit input 'left'|'right'|null (no auto-walk)
   let lastTick = clock();
 
   function advance(dtMs) {
@@ -101,6 +102,15 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
       paused = p;
       if (!p) lastTick = clock(); // resume from fresh clock; no frame burst
     },
+
+    /** FINAL-HOTFIX T2: explicit movement direction input ('left'|'right'|null).
+     *  Minimal generic interface — the engine has NO auto-walk; callers (drag,
+     *  future input sources) set this explicitly. null clears to the plain row. */
+    setMoveDirection(dir) {
+      if (dir !== 'left' && dir !== 'right' && dir !== null) return;
+      moveDirection = dir;
+    },
+    get moveDirection() { return moveDirection; },
 
     /** Advance and return the frame to draw: {row, col, flip, state, gaze, rect}
      *  Draw-then-advance: the frame computed from the current position is returned;
@@ -165,18 +175,22 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
         return out;
       }
       const d = defFor(baseState);
-      out.row = d.row;
-      out.col = Math.min(baseFrame, d.frames - 1);
-      // moving direction: real left-walk frames take priority (movingLeft row, no
-      // mirror); fall back to mirroring the right-walk row when absent.
-      if (baseState === 'moving' && defs.movingLeft) {
+      // FINAL-HOTFIX T2: moving direction is an explicit input (setMoveDirection),
+      // never inferred. 'left' uses a real movingLeft row when the pack provides
+      // one, else mirrors the right-walk row (Asuka compat); 'right'/null uses the
+      // moving row unmirrored. Default null -> right (no unconditional left play).
+      if (baseState === 'moving' && moveDirection === 'left' && defs.movingLeft) {
         const ml = defs.movingLeft;
         out.row = ml.row;
         out.col = Math.min(baseFrame, ml.frames - 1);
         out.flip = false;
-      } else if (d.flipForLeft && baseState === 'moving') {
+        return out;
+      }
+      if (baseState === 'moving' && moveDirection === 'left' && d.flipForLeft) {
         out.flip = true;
       }
+      out.row = d.row;
+      out.col = Math.min(baseFrame, d.frames - 1);
       return out;
     },
 
