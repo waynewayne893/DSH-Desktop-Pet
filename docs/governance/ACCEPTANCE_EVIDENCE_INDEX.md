@@ -55,3 +55,17 @@
 1. 每阶段结项时由执行方更新本索引；证据文件本体存 `artifacts/<阶段>/`（本地不入库），**入库的是摘要与哈希**。
 2. 任何验收结论必须能从本索引追溯到至少一条机器输出（命令+退出码、哈希对照、测试日志摘录）。
 3. 证据缺失 = 阶段不得标记 PASS。
+
+
+## 6. GOAL-03（2026-11-28，最终收敛）
+
+| 证据 | 位置 | 复核方式 |
+|---|---|---|
+| G02-F01—F06 修复（123/123 测试） | `docs/goal03/GOAL_03_FIX_MATRIX.md` | `npm test` 复跑 |
+| 真实重连闭环 | `docs/goal03/GOAL_03_DSH_REAL_EVENT_REPORT.md` + `scripts/reconnect-drill.sh` | 重跑 drill（需 pet-lab） |
+| 功能链 17 步 × 双形态 | `docs/goal03/GOAL_03_FUNCTIONAL_TEST_REPORT.md` + artifacts/goal03/func-*（本地） | `DSH_PET_FUNC=1` 复跑 |
+| final-candidate | `releases/final-candidate/RELEASE_MANIFEST.json` + 归档 sha256 `42cb322c…` | sha256sum + SHA256SUMS.txt |
+| 干净副本构建闭环 | `docs/goal03/GOAL_03_BUILD_INSTALL_REPORT.md` | git archive + 7 步复跑 |
+| 8h soak | `docs/goal03/GOAL_03_SOAK_REPORT.md`（运行中） | `node scripts/soak-test.mjs --check` |
+| 安全终审 | `docs/goal03/GOAL_03_SECURITY_FINAL_REVIEW.md` | scan-secrets + npm audit |
+| 部署/回滚方案 | `docs/goal03/GOAL_03_DEPLOYMENT_PLAN.md` / `GOAL_03_ROLLBACK_PLAN.md`（未执行部署） | 人工评审 |

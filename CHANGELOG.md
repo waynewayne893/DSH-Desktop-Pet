@@ -1,0 +1,19 @@
+# CHANGELOG
+
+## 0.1.0-rc.2（2026-11-28，GOAL-03 分支 phase/goal-03-final-delivery）
+
+### 修复（主控 GOAL-02 源码审查 G02-F01—F06 + 自主发现）
+- 异步轮询竞争：generation 绑定在途请求，stop/restart/quit 不再被旧结果污染（dshpoll 新模块 + 8 回归测试）
+- 自动重连：任意成功响应即恢复；5min 故障后安全独立动画；连续失败上限转手动；畸形响应计失败
+- 瞬态动画残留：播放完成即清除欲望槽，换装不再重放已结束动作；tick 返回帧与绘制 rect 同帧（真实渲染缺陷）
+- 角色包安全：manifest 自身 realpath/symlink/尺寸边界、包级含界、重复 packId 隔离、IPC 校验、loopback fetch 禁重定向、坏包回退防死循环
+- 日志卫生：argv/token 不入日志；插件初始化失败清守卫；部分监听失败回收
+- Windows 启动器：Node≥20 检查、npm ci 失败传播、electron 二进制自动补装、不虚报运行、卸载数据边界
+
+### 功能
+- 功能链自验证钩子（17 步 × 双形态截图证据）
+- 真实重连演练脚本（scripts/reconnect-drill.sh）
+- 独立 8h soak 脚本（scripts/soak-test.mjs，detached + --check 判定）
+
+### 版本
+- 产品与插件统一 0.1.0-rc.2；协议 dsh-desktop-pet-state/v1 不变

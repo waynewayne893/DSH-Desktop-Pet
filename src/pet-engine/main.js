@@ -103,7 +103,7 @@ function boot() {
     watchParentStdin(process.stdin, {
       onEof: () => {
         log.write('parent-stdin-eof', {});
-        gracefulQuit();
+        gracefulQuit('parent-stdin-eof');
       },
     });
   }
@@ -168,7 +168,7 @@ function runPerfHookIfRequested() {
     };
     writeFileSync(join(outDir, 'perf-result.json'), JSON.stringify(result, null, 2));
     console.log('[perf] ' + JSON.stringify(result.summary));
-    gracefulQuit();
+    gracefulQuit('perf-hook-done');
   }, durationMs);
 }
 
@@ -214,7 +214,7 @@ function runFuncHookIfRequested() {
   setTimeout(() => {
     log.write('func-hook-done', { steps });
     console.log('[func] ' + JSON.stringify({ steps, pack: activePack?.packId }));
-    gracefulQuit();
+    gracefulQuit('func-hook-done');
   }, 13000);
 }
 
@@ -259,7 +259,7 @@ function runVerifyHookIfRequested() {
       dshDegradeObserved,
       machineState: machine ? { base: machine.currentBase, paused: machine.paused } : null,
     }));
-    gracefulQuit();
+    gracefulQuit('verify-hook-done');
   }, 9500);
 }
 
@@ -431,7 +431,7 @@ function rebuildTrayMenu() {
     { label: '尺寸', submenu: scaleItems },
     { label: '角色 / 形态', submenu: characterItems.length > 0 ? characterItems : [{ label: '（未发现可用角色包）', enabled: false }] },
     { type: 'separator' },
-    { label: '退出', click: gracefulQuit },
+    { label: '退出', click: () => gracefulQuit('tray-menu') },
   ]));
 }
 
@@ -665,9 +665,11 @@ function persistSettings() {
 
 // ---------- shutdown ----------
 let quitTimer = null;
-function gracefulQuit() {
+function gracefulQuit(reason = 'unspecified') {
   if (quitRequested) return;
   quitRequested = true;
+  // GOAL-03 M5: every quit must be diagnosable — log the reason + caller stack
+  log.write('graceful-quit', { reason, stack: String(new Error().stack).split(String.fromCharCode(10)).slice(1, 6).join(' | ') });
   clearTimeout(quitTimer);
   quitTimer = setTimeout(() => app.exit(0), 3000); // D1: ≤3s self-exit guard
   try { clearInterval(tickTimer); clearInterval(gazeTimer); dshPoller?.stop('quit'); } catch {}
