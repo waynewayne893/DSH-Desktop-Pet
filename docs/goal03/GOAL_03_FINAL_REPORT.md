@@ -55,7 +55,7 @@
 
 - `app/`（RC.2 完整源码运行包 + install/start/import-asuka/uninstall 加固启动器）
 - `dsh-desktop-pet-0.1.0-rc.5.tgz`（SHA 见 SHA256SUMS 行；内容权威=app/SHA256SUMS.txt）
-- `app/plugin/local-dsh-desktop-pet-0.1.0-rc.5.tgz`（Cordis 插件，零依赖）
+- `app/plugin/local-dsh-desktop-pet-0.1.0-rc.6.tgz`（Cordis 插件，零依赖）
 - `RELEASE_MANIFEST.json` / `KNOWN_ISSUES.md` / `ACCEPTANCE_CHECKLIST.md`
 - 使用：install.cmd → start-pet.cmd；Asuka 导入：import-asuka.cmd "<delivery>"
 - 卸载：uninstall.cmd（数据保留/删除可选）；回滚：删目录（无系统写入）

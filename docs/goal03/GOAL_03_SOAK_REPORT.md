@@ -28,4 +28,4 @@ node scripts/soak-test.mjs --check
 
 ## 门禁判定
 
-**UNVERIFIED-pending**（rc.5 实例运行中，源码版本=分支 HEAD）。在 8h 实际完成且 `--check` PASS 前，本门禁不得标记 PASS——不缩短、不伪造。
+**UNVERIFIED-pending**（rc.6 实例运行中，07:49:24Z 起）。在 8h 实际完成且 `--check` PASS 前，本门禁不得标记 PASS——不缩短、不伪造。

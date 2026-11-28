@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const RC = 'dsh-desktop-pet-0.1.0-rc.5';
+const RC = 'dsh-desktop-pet-0.1.0-rc.6';
 const OUT = join(ROOT, 'releases', RC);
 
 // RC content whitelist — explicit, no globs that could pull local-only material
