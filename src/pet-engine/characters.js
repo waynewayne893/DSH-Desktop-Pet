@@ -62,8 +62,11 @@ export function probeImageSize(buf) {
       return { format: 'webp', width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
     }
     if (chunk === 'VP8L') {
-      const bits = (buf[21] << 8) | buf[20];
-      return { format: 'webp', width: (bits & 0x3fff) + 1, height: ((bits >> 6) & 0x3fff) + 1 };
+      // VP8L payload: byte 20 is the 0x2F signature, dims start at byte 21 —
+      // 14-bit width-1, 14-bit height-1 (LSB first). Reading from byte 20 would
+      // fold the signature into the width (real-file regression found in M5).
+      const bits = buf.readUInt32LE(21);
+      return { format: 'webp', width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
     }
   }
   return { format: 'unknown', width: null, height: null };
@@ -145,6 +148,7 @@ export function scanPackRoots(roots, log = { write() {} }) {
         log.write('pack-id-duplicate', { packRoot, packId: manifest.id });
         continue;
       }
+      seenPackIds.add(manifest.id);
       const spriteRel = manifest.packFormat.spritesheet; // validated relative, no traversal
       const spritePath = join(packRoot, spriteRel);
       if (!existsSync(spritePath)) {

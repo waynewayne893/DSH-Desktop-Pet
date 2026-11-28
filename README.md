@@ -1,5 +1,5 @@
 # DSH Desktop Pet（`dsh-desktop-pet`）
-> **当前状态（2026-11-28）**：V0.1.0-rc.3 源码运行包已交付（`releases/final-candidate/`）。独立引擎 + Asuka 双形态本地导入 + DSH Cordis 插件（真实事件适配/多 Agent 聚合/断线自动重连）。安装见 `releases/final-candidate/app/install.cmd` 与用户指南。
+> **当前状态（2026-11-28）**：V0.1.0-rc.5 源码运行包已交付（`releases/final-candidate/`）。独立引擎 + Asuka 双形态本地导入 + DSH Cordis 插件（真实事件适配/多 Agent 聚合/断线自动重连）。安装见 `releases/final-candidate/app/install.cmd` 与用户指南。
 
 
 为 DSH（DeepSeek Harness）桌面应用开发的桌宠插件与独立桌宠引擎工程。目标版本 V0.1.0。
