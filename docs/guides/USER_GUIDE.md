@@ -8,6 +8,10 @@
 
 ## 2. 安装（绿色免安装分发）
 
+> **RC 形态声明（GOAL-02 F06）**：当前 RC 是**源码运行包**（source-run package）——随包分发源码 + 锁定依赖清单，`install.cmd` 在本机执行 `npm ci` 还原依赖后由本机 Electron 运行。它**不是**独立 Windows 可执行程序（standalone .exe 打包未包含在本轮范围，见 FINAL_REPORT 未解决事项）。
+
+### 安装步骤
+
 1. 解压 `dsh-desktop-pet-0.1.0-rc.1.tgz` 到任意用户目录。
 2. 双击 `install.cmd`（工作区内 `npm ci`，版本锁定还原依赖）。
 3. 双击 `start-pet.cmd` 启动桌宠（Independent Mode）。
