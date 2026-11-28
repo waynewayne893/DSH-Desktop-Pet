@@ -26,7 +26,7 @@
 
 - 仓库：waynewayne893/DSH-Desktop-Pet（Private）
 - 分支：`phase/goal-03-final-delivery`
-- **最终 Commit：`e1c241d24cb12e7a2d0193f48134b6cec9f0f202`**（FINAL-PATCH 收尾；本地=远程核对一致）
+- **最终 Commit：`c22509698bfd7949cbc72847f72ea66a395327be`**（勘误提交；本地=远程核对一致）
 - 本地=远程：一致（push 后核对）
 
 ## C. 缺陷矩阵（详见 GOAL_03_FIX_MATRIX.md）
