@@ -13,7 +13,7 @@
  *   node scripts/soak-test.mjs --hours 8 --out artifacts/goal03/soak8h
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

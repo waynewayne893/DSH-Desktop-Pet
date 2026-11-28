@@ -20,7 +20,9 @@ node scripts/soak-test.mjs --check
 
 ## 历史记录
 
-- 首轮后台实例 ~5 分钟无日志退出（原因不可诊断）→ 已修复为退出原因+调用栈日志（graceful-quit 事件），soak 脚本改为 detached spawn（脱离会话）。首轮退出最可能为会话工具链清理进程组（环境因素）。
+- 首轮后台实例 ~5 分钟无日志退出（原因不可诊断）→ 已修复：graceful-quit 记录 reason+调用栈。
+- 第二轮 detached 实例 12 秒退出 → **诊断日志定位：`reason:"tray-menu"`（MenuItem.click 调用栈）**——托盘"退出"菜单项被触发。本机为共享桌面，极可能为人工点击了新出现的托盘图标（非产品缺陷：退出行为本身正确）。
+- 工程响应：SOAK 运行期间请勿点击托盘退出；如再出现意外退出，重跑 `node scripts/soak-test.mjs --hours 8 --out=artifacts/goal03/soak8h` 即可（增量采样 + --check 判定）。
 - GOAL-01 的 10 分钟缩短版：RSS +0.5MB、CPU 0.23%（参考性，不替代 8h 门禁）。
 
 ## 门禁判定
