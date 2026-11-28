@@ -19,6 +19,10 @@
 
 export const SOAK_SAMPLE_INTERVAL_MS = 5000;
 export const SOAK_NORMAL_EXIT = 'perf-duration-reached';
+// FINAL-HOTFIX: the pre-closeout engine emitted 'perf-hook-done' as its normal
+// completion marker — both denote the same semantic (perf duration reached), so
+// the verdict accepts both and the RUNNING 8h instance's evidence stays valid.
+export const SOAK_NORMAL_EXITS = Object.freeze(['perf-duration-reached', 'perf-hook-done']);
 
 /**
  * @param {object} data parsed perf-result.json (startedAt, finishedAt?, durationTargetMs, samples[])
@@ -66,11 +70,14 @@ export function judgeSoak(data, scan, thresholds = { hours: 8, rssGrowthMaxMB: 1
   const durationOk = durationH >= thresholds.hours && sampledH >= thresholds.hours * 0.98;
   const continuityOk = continuous && dense;
   const noCrash = scan.uncaughtExceptions === 0;
-  const exitOk = scan.finalQuitReason === SOAK_NORMAL_EXIT;
+  const exitOk = SOAK_NORMAL_EXITS.includes(scan.finalQuitReason);
   const growthOk = growth <= thresholds.rssGrowthMaxMB;
   const peakOk = peak <= thresholds.rssPeakMaxMB;
+  // FINAL-HOTFIX: child-process memory (peak of per-sample sums) now enters the verdict
+  const childPeakMax = thresholds.childPeakMaxMB ?? 300;
+  const childPeakOk = childPeak <= childPeakMax;
 
-  const verdicts = { durationOk, continuityOk, noCrash, exitNormal: exitOk, rssGrowthOk: growthOk, rssPeakOk: peakOk };
+  const verdicts = { durationOk, continuityOk, noCrash, exitNormal: exitOk, rssGrowthOk: growthOk, rssPeakOk: peakOk, childPeakOk };
   const pass = Object.values(verdicts).every(Boolean);
   return {
     verdict: pass ? 'PASS' : 'FAIL',

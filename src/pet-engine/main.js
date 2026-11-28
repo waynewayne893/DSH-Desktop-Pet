@@ -27,7 +27,9 @@ app.disableHardwareAcceleration(); // spike-proven: required for capturePage + s
 // Pin userData BEFORE Electron resolves it (dev `npx electron script` otherwise resolves to
 // Roaming/Electron and setName alone does not retroactively move an already-resolved path).
 app.setName('dsh-desktop-pet');
-app.setPath('userData', join(app.getPath('appData'), 'dsh-desktop-pet'));
+// FINAL-HOTFIX test seam: DSH_PET_USERDATA gives a short-run closed-loop test
+// its own lock domain (never touches the long-running 8h soak instance).
+app.setPath('userData', process.env.DSH_PET_USERDATA || join(app.getPath('appData'), 'dsh-desktop-pet'));
 
 const DIR = dirname(fileURLToPath(import.meta.url)); // engine dir (ESM: no __dirname)
 const ROOT = join(DIR, '..', '..');
@@ -177,7 +179,7 @@ function runPerfHookIfRequested() {
     };
     writeFileSync(join(outDir, 'perf-result.json'), JSON.stringify(result, null, 2));
     console.log('[perf] ' + JSON.stringify(result.summary));
-    gracefulQuit('perf-hook-done');
+    gracefulQuit('perf-duration-reached'); // FINAL-HOTFIX T1: unified with soakverdict.SOAK_NORMAL_EXIT
   }, durationMs);
 }
 
