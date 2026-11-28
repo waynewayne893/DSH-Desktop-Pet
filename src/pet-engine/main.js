@@ -128,6 +128,7 @@ function boot() {
   startTimers();
   runVerifyHookIfRequested();
   runFuncHookIfRequested();
+  runDualHookIfRequested();
   runPerfHookIfRequested();
 }
 
@@ -227,6 +228,65 @@ function runFuncHookIfRequested() {
     console.log('[func] ' + JSON.stringify({ steps, pack: activePack?.packId }));
     gracefulQuit('func-hook-done');
   }, 13000);
+}
+
+// Dual-character sequence hook (DSH_PET_FUNC_DUAL=1, GOAL-REI-01 M4):
+// exercises the T01-T14 acceptance chain on a real window - Asuka school ->
+// Rei school -> Rei white -> Asuka work (MOCK working state) -> back to idle,
+// with captures at each stage. Quit after completion.
+function runDualHookIfRequested() {
+  if (process.env.DSH_PET_FUNC_DUAL !== '1') return;
+  const outDir = process.env.DSH_PET_FUNC_DIR || join(ROOT, 'artifacts', 'dual');
+  mkdirSync(outDir, { recursive: true });
+  const steps = [];
+  const grab = async (label) => {
+    if (!win || win.isDestroyed()) return;
+    try {
+      const img = await win.webContents.capturePage();
+      writeFileSync(join(outDir, `dual-${label}.png`), img.toPNG());
+      steps.push({ label, ok: true, pack: controller?.activePackId });
+    } catch (err) {
+      steps.push({ label, ok: false, error: String(err?.message ?? err) });
+    }
+  };
+  const switchTo = (packId, label) => {
+    const r = controller.setManualForm(packId);
+    syncFromController(r.switched);
+    steps.push({ label, ok: r.switched, pack: controller.activePackId });
+  };
+  const mockDsh = (state) => {
+    applyDshState({ state, source: 'MOCK', note: 'dual-sequence mock' });
+    steps.push({ label: `mock-${state}`, ok: true, pack: controller.activePackId });
+  };
+  setTimeout(() => grab('T01-asuka-school-idle'), 3000);
+  setTimeout(() => switchTo('rei-school', 'T02-switch-to-rei'), 3500);
+  setTimeout(() => grab('T03-rei-school-idle'), 4000);
+  setTimeout(() => doStepLocal('T04-rei-wave', () => controller.applyLocalAction('waving')), 4500);
+  setTimeout(() => grab('T04b-rei-wave-frame'), 5000);
+  setTimeout(() => switchTo('asuka-school', 'T05-switch-back-asuka'), 5500);
+  setTimeout(() => grab('T05b-asuka-idle'), 6000);
+  setTimeout(() => doStepLocal('T06-asuka-work-form', () => switchTo('asuka-work', 'T06b')), 6500);
+  setTimeout(() => grab('T06c-asuka-work'), 7000);
+  setTimeout(() => mockDsh('WORKING'), 7500);            // MOCK state - explicitly labeled
+  setTimeout(() => switchTo('rei-school', 'T07-asuka-work-to-rei'), 8000);
+  setTimeout(() => grab('T07b-rei-in-work-state'), 8500);
+  setTimeout(() => switchTo('asuka-work', 'T08-rei-to-asuka-work'), 9000);
+  setTimeout(() => grab('T08b-asuka-work-mock-working'), 9500);
+  setTimeout(() => mockDsh('IDLE'), 10000);              // T09: task end -> idle + school
+  setTimeout(() => grab('T09b-after-task-idle'), 10500);
+  setTimeout(() => doStepLocal('T12-rapid-toggle-1', () => switchTo('rei-school', 'x')), 11000);
+  setTimeout(() => doStepLocal('T12-rapid-toggle-2', () => switchTo('asuka-school', 'x')), 11200);
+  setTimeout(() => doStepLocal('T12-rapid-toggle-3', () => switchTo('rei-white', 'x')), 11400);
+  setTimeout(() => grab('T12c-rapid-result'), 11800);
+  setTimeout(() => {
+    log.write('dual-hook-done', { steps });
+    console.log('[dual] ' + JSON.stringify({ steps, finalPack: controller?.activePackId }));
+    gracefulQuit('dual-hook-done');
+  }, 12500);
+  function doStepLocal(label, fn) {
+    try { fn(); steps.push({ label, ok: true, action: true }); }
+    catch (err) { steps.push({ label, ok: false, error: String(err?.message ?? err) }); }
+  }
 }
 
 // Diagnostic hook (DSH_PET_VERIFY=1): captures real window frames for GUI

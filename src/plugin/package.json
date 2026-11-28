@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-desktop-pet",
-  "version": "0.1.0-rc.6",
+  "version": "0.2.0-rc.1",
   "private": true,
   "type": "module",
   "description": "DSH Cordis adapter plugin for the dsh-desktop-pet project: local health/version/state endpoints with MOCK/REAL/UNAVAILABLE source tagging. Zero runtime dependencies.",

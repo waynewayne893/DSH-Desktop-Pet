@@ -15,7 +15,7 @@ const KNOWN_TOP_KEYS = Object.freeze([
   '$schema', 'id', 'displayName', 'version', 'packFormat', 'atlas', 'states', 'window', 'interaction', 'requirements', 'assets_integrity', 'source',
 ]);
 const KNOWN_STATE_KEYS = Object.freeze([
-  'fallback', 'idle', 'working', 'error', 'waiting', 'review', 'moving', 'waving', 'jumping', 'gaze',
+  'fallback', 'idle', 'working', 'error', 'waiting', 'review', 'moving', 'movingLeft', 'waving', 'jumping', 'gaze',
 ]);
 const MAX_FRAMES_PER_ROW = 64;
 const MAX_ROWS = 64;

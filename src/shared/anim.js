@@ -14,7 +14,7 @@
  */
 
 const KNOWN_STATE_KEYS = Object.freeze([
-  'fallback', 'idle', 'working', 'error', 'waiting', 'review', 'moving', 'waving', 'jumping', 'gaze',
+  'fallback', 'idle', 'working', 'error', 'waiting', 'review', 'moving', 'movingLeft', 'waving', 'jumping', 'gaze',
 ]);
 
 export const TRANSIENT_STATES = Object.freeze(['waving', 'jumping', 'error', 'review']);
@@ -167,7 +167,16 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
       const d = defFor(baseState);
       out.row = d.row;
       out.col = Math.min(baseFrame, d.frames - 1);
-      if (d.flipForLeft && baseState === 'moving' && baseState === 'moving') out.flip = true; // left variant via flip
+      // moving direction: real left-walk frames take priority (movingLeft row, no
+      // mirror); fall back to mirroring the right-walk row when absent.
+      if (baseState === 'moving' && defs.movingLeft) {
+        const ml = defs.movingLeft;
+        out.row = ml.row;
+        out.col = Math.min(baseFrame, ml.frames - 1);
+        out.flip = false;
+      } else if (d.flipForLeft && baseState === 'moving') {
+        out.flip = true;
+      }
       return out;
     },
 
