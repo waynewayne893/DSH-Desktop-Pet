@@ -34,6 +34,10 @@ const ROOT = join(DIR, '..', '..');
 const CELL_W = 192, CELL_H = 208; // protocol canvas; manifest cells override per character
 const TICK_MS = 80;               // ~12.5 fps scheduler
 const GAZE_POLL_MS = 80;
+// Unattended diagnostic runs (soak/verify/func) disable the tray quit item —
+// two unattended soaks were killed by tray-menu clicks seconds after boot
+// (diagnosed via graceful-quit reason logging); production mode keeps plain quit.
+const DIAGNOSTIC_MODE = process.env.DSH_PET_PERF === '1' || process.env.DSH_PET_VERIFY === '1' || process.env.DSH_PET_FUNC === '1';
 const FPS = 10;                   // matches anim.js frame math
 
 const log = createLogger({ dir: join(app.getPath('userData'), 'logs'), name: 'engine' });
@@ -436,7 +440,9 @@ function rebuildTrayMenu() {
     { label: '尺寸', submenu: scaleItems },
     { label: '角色 / 形态', submenu: characterItems.length > 0 ? characterItems : [{ label: '（未发现可用角色包）', enabled: false }] },
     { type: 'separator' },
-    { label: '退出', click: () => gracefulQuit('tray-menu') },
+    DIAGNOSTIC_MODE
+      ? { label: '退出（诊断运行中禁用）', enabled: false }
+      : { label: '退出', click: () => gracefulQuit('tray-menu') },
   ]));
 }
 

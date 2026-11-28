@@ -18,7 +18,7 @@
 
 ## A. 工程结论
 
-- 产品版本：**0.1.0-rc.3**（closeout 冻结；协议 v1 不变）。
+- 产品版本：**0.1.0-rc.4**（closeout 冻结：rc.3 soak 诊断→托盘误触面修复→重冻结；协议 v1 不变）。
 - 完成：G02-F01—F06 全部修复并回归（FIX_MATRIX）；功能链 17 步 × 双形态 0 失败；**真实断线-重连闭环 PASS**（真实本地通信）；多 Agent 聚合 9 场景；干净副本 7 步构建闭环；final-candidate 交付；安全终审无阻断。
 - 未完成（如实）：8h soak（运行中，UNVERIFIED-pending）；真实 agent 事件到达（REAL-HOST，需用户批准的真实活动）；真实多屏（无硬件）。
 
@@ -53,8 +53,8 @@
 ## E. 最终交付（releases/final-candidate/）
 
 - `app/`（RC.2 完整源码运行包 + install/start/import-asuka/uninstall 加固启动器）
-- `dsh-desktop-pet-0.1.0-rc.2.tgz`（SHA `42cb322c…`；干净副本重建 `6c4b42c6…`，内容权威=app/SHA256SUMS.txt）
-- `app/plugin/local-dsh-desktop-pet-0.1.0-rc.2.tgz`（Cordis 插件，零依赖）
+- `dsh-desktop-pet-0.1.0-rc.4.tgz`（SHA `532493b5c9bb093989f6f542c8f0a3815c2d0425056d6807c884dfb61b89c214`；内容权威=app/SHA256SUMS.txt）
+- `app/plugin/local-dsh-desktop-pet-0.1.0-rc.4.tgz`（Cordis 插件，零依赖）
 - `RELEASE_MANIFEST.json` / `KNOWN_ISSUES.md` / `ACCEPTANCE_CHECKLIST.md`
 - 使用：install.cmd → start-pet.cmd；Asuka 导入：import-asuka.cmd "<delivery>"
 - 卸载：uninstall.cmd（数据保留/删除可选）；回滚：删目录（无系统写入）

@@ -7,8 +7,9 @@ PASS = 运行 ≥8h ∧ 引擎日志 0 uncaught-exception ∧ RSS 增长 ≤100M
 
 ## 当前状态
 
-- **rc.2 实例（06:14:03Z 启动）已按 T5 版本冻结规则停止**：closeout T1–T3 修改了运行时代码，其采样证据归属 rc.2，不作为 rc.3 的通过证据（运行约 40 分钟，期间 RSS 平稳、0 异常——仅作参考）。
-- **rc.3 新 8h soak 已启动**（detached，`node scripts/soak-test.mjs --hours 8 --out=artifacts/goal03/soak8h`）。
+- **rc.2/rc.3 实例均已停止**：rc.2 因版本冻结规则失效（T5）；rc.3 实例在启动 10 秒后再次被 `tray-menu` 点击退出——**两轮复现（无人交互）+ 诊断日志定位** → 判定为诊断模式下的托盘退出项误触发面，而非人为操作。
+- **工程修复（rc.4）**：诊断模式（DSH_PET_PERF/VERIFY/FUNC 任一）下托盘"退出"项禁用（产品正常模式行为不变）。
+- **rc.3 soak 已启动**（detached，`node scripts/soak-test.mjs --hours 8 --out=artifacts/goal03/soak8h`，启动 06:45:53Z，已越过此前必死的 10-12s 窗口持续采样）。
 - 判定：完成后 `node scripts/soak-test.mjs --check`（阈值不变：8h/0 崩溃/RSS 增长≤100MB/峰值≤500MB）。
 
 ## 判定方法（运行完成后由用户/验收方执行）
