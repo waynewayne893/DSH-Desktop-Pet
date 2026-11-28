@@ -17,8 +17,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAnimMachine } from '../shared/anim.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { parseManagedArgs, writeOwnershipFile, watchParentStdin } from './managed.js';
+import { createTrayIconPng } from './trayicon.js';
 import { scanPackRoots, groupByCharacter } from './characters.js';
-import { createDshStateClient, mapDshState } from './stateclient.js';
+import { createPetController } from './petcontroller.js';
+import { createDshStateClient } from './stateclient.js';
 import { createLogger } from './logger.js';
 
 app.disableHardwareAcceleration(); // spike-proven: required for capturePage + stable transparent windows here
@@ -45,12 +47,11 @@ let tray = null;
 let machine = null;
 let activePack = null;
 let registry = [];
+let controller = null; // F01: costume/animation decoupling owner
 let tickTimer = null;
 let gazeTimer = null;
 let dshTimer = null;
 let dshClient = null;
-let dshWorking = false;      // DSH working-state lock (form follows agent state, GOAL M2 T4)
-let dshFormLock = false;     // true while the form was auto-switched by DSH state (manual switch clears it)
 let dragSession = null; // {startX, startY, winX, winY}
 let lastFrameKey = '';
 let lastFramePushAt = null;
@@ -93,7 +94,7 @@ function boot() {
   if (managed?.managed) {
     const dir = managed.ownershipDir || join(tmpdir(), 'dsh-desktop-pet');
     const file = writeOwnershipFile(dir, managed, process.pid);
-    log.write('managed-mode', { owner: managed.ownerId, ownershipFile: file });
+    log.write('managed-mode', { owner: managed.ownerId, ownershipDir: dir }); // F04: no token in logs
     watchParentStdin(process.stdin, {
       onEof: () => {
         log.write('parent-stdin-eof', {});
@@ -107,7 +108,7 @@ function boot() {
 
   createWindow();
   createTray();
-  activatePack(pickPack(settings.characterId, settings.formId));
+  initController();
   startTimers();
   runVerifyHookIfRequested();
   runPerfHookIfRequested();
@@ -211,23 +212,38 @@ function pickPack(characterId, formId) {
   return byChar ?? registry[0];
 }
 
-function activatePack(pack) {
-  if (!pack) {
+/** Sync main-process view (activePack/machine + renderer) from the controller. */
+function syncFromController(packSwitched) {
+  machine = controller.machine;
+  const pack = registry.find((p) => p.packId === controller.activePackId);
+  if (pack) activePack = pack;
+  settings.characterId = activePack.characterId;
+  settings.formId = activePack.packId;
+  if (packSwitched) {
+    log.write('pack-active', { packId: activePack.packId, integrity: activePack.integrity });
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('pet:sprite', { url: pathToFileURL(activePack.spritePath).href, width: activePack.atlasWidth, height: activePack.atlasHeight });
+      win.webContents.send('pet:config', configForRenderer());
+    }
+    persistSettings();
+    rebuildTrayMenu();
+  }
+}
+
+/** Initialize (or re-initialize) the PetController over the scanned registry (F01). */
+function initController() {
+  const initial = pickPack(settings.characterId, settings.formId);
+  if (!initial) {
     log.write('no-pack-available', {});
     return;
   }
-  activePack = pack;
-  machine = createAnimMachine({ states: pack.manifest.states, layout: pack.layout });
-  machine.setBase('idle');
-  if (!settings.paused) machine.setPaused(false); else machine.setPaused(true);
-  settings.characterId = pack.characterId;
-  settings.formId = pack.packId;
-  log.write('pack-active', { packId: pack.packId, integrity: pack.integrity });
-  if (win) {
-    win.webContents.send('pet:sprite', { url: pathToFileURL(pack.spritePath).href });
-    win.webContents.send('pet:config', configForRenderer());
-  }
-  persistSettings();
+  controller = createPetController({
+    packs: registry.map((p) => ({ packId: p.packId, characterId: p.characterId, manifest: p.manifest, layout: p.layout })),
+    initialPackId: initial.packId,
+    log,
+  });
+  controller.setPaused(settings.paused === true);
+  syncFromController(true);
 }
 
 function configForRenderer() {
@@ -274,22 +290,51 @@ function applyClickThrough() {
   else win.setIgnoreMouseEvents(false);
 }
 
+// F08: multi-monitor position restore — clamp into the work area of the display
+// the point actually lies on (or the nearest one), not blindly into the primary.
+function workAreaFor(x, y) {
+  try {
+    const displays = screen.getAllDisplays();
+    const point = { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 };
+    const hit = screen.getDisplayMatching({
+      x: point.x, y: point.y, width: 1, height: 1,
+    });
+    return (hit ?? displays[0] ?? screen.getPrimaryDisplay()).workArea;
+  } catch {
+    return screen.getPrimaryDisplay().workArea;
+  }
+}
+
 function clampX(x, w) {
-  const wa = screen.getPrimaryDisplay().workArea;
   if (typeof x !== 'number') return null; // let the OS place it
+  const wa = workAreaFor(x, settings.position?.y);
   return Math.min(Math.max(x, wa.x - w + 40), wa.x + wa.width - 40);
 }
 function clampY(y, h) {
-  const wa = screen.getPrimaryDisplay().workArea;
   if (typeof y !== 'number') return null;
+  const wa = workAreaFor(settings.position?.x, y);
   return Math.min(Math.max(y, wa.y), wa.y + wa.height - 40);
 }
 
 // ---------- tray ----------
 function createTray() {
-  const icon = nativeImage.createEmpty();
+  const icon = nativeImage.createFromBuffer(createTrayIconPng(), { scaleFactor: 1.0 }); // F08: real visible icon
   tray = new Tray(icon);
   tray.setToolTip('DSH Desktop Pet');
+  rebuildTrayMenu();
+}
+
+// F08: show/hide from tray (click-through cannot hide the tray itself, so the
+// pet is always recoverable).
+function toggleVisible() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isVisible()) {
+    win.hide();
+    log.write('window-hidden', {});
+  } else {
+    win.show();
+    log.write('window-shown', {});
+  }
   rebuildTrayMenu();
 }
 
@@ -303,7 +348,7 @@ function rebuildTrayMenu() {
         label: `${pack.formLabel}（${pack.packId}）`,
         type: 'checkbox',
         checked: activePack?.packId === pack.packId,
-        click: () => { dshFormLock = false; activatePack(pack); rebuildTrayMenu(); }, // manual switch clears the DSH form lock
+        click: () => { controller?.setManualForm(pack.packId); syncFromController(controller?.activePackId === pack.packId); rebuildTrayMenu(); }, // manual wins immediately (F01)
       });
     }
   }
@@ -321,8 +366,8 @@ function rebuildTrayMenu() {
       click: () => { settings.stateSource = settings.stateSource === 'dsh' ? 'manual' : 'dsh'; setDshPolling(settings.stateSource === 'dsh'); persistSettings(); rebuildTrayMenu(); } },
     { type: 'separator' },
     { label: '动作', submenu: [
-      { label: '挥手', click: () => machine?.playOnce('waving') },
-      { label: '跳跃', click: () => machine?.playOnce('jumping') },
+      { label: '挥手', click: () => controller?.applyLocalAction('waving') },
+      { label: '跳跃', click: () => controller?.applyLocalAction('jumping') },
     ] },
     { label: '尺寸', submenu: scaleItems },
     { label: '角色 / 形态', submenu: characterItems.length > 0 ? characterItems : [{ label: '（未发现可用角色包）', enabled: false }] },
@@ -333,7 +378,7 @@ function rebuildTrayMenu() {
 
 function togglePause() {
   settings.paused = !settings.paused;
-  machine?.setPaused(settings.paused);
+  controller?.setPaused(settings.paused);
   win?.webContents.send('pet:config', configForRenderer());
   persistSettings();
   rebuildTrayMenu();
@@ -407,96 +452,130 @@ function startTimers() {
   }, GAZE_POLL_MS);
 }
 
-// ---------- DSH state polling (M3 T3) ----------
-const DSH_STATE_URL = 'http://127.0.0.1:3080/dsh-desktop-pet/state';
+// ---------- DSH state polling (GOAL-01 M3-T3 + GOAL-02 F03) ----------
+const DEFAULT_STATE_URL = 'http://127.0.0.1:3080/dsh-desktop-pet/state';
 const DSH_POLL_MS = 5000;
+const DSH_RECONNECT_MS = 30000; // bounded slow reconnect after communication failure
 
+/** Resolve the configured state URL. Security default: loopback-only http (F03/F05). */
+function configuredStateUrl() {
+  const raw = typeof settings.stateUrl === 'string' && settings.stateUrl.length > 0 ? settings.stateUrl : DEFAULT_STATE_URL;
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase();
+    const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+    if (u.protocol !== 'http:' || !loopback) {
+      log.write('state-url-rejected', { host, protocol: u.protocol }); // never fetch non-loopback
+      return null;
+    }
+    return u.toString();
+  } catch {
+    log.write('state-url-invalid', { raw });
+    return null;
+  }
+}
+
+let dshDegraded = false;   // communication fault: pet runs independently, slow auto-reconnect
+let dshPollInFlight = false; // concurrency guard: one poll at a time (F03)
+
+/** Start/stop polling according to USER intent (settings.stateSource). Fault degradation
+ *  does NOT flip user intent — reconnect keeps trying until DSH is back (F03). */
 function setDshPolling(enabled) {
   if (enabled && !dshClient) {
-    // verify mode compresses the cycle (300 ms) so the degradation path is demonstrable in seconds
+    const url = configuredStateUrl();
+    if (!url) {
+      log.write('dsh-polling-blocked', { reason: 'url-not-allowed' });
+      settings.stateSource = 'manual';
+      return;
+    }
+    // verify mode compresses the cycle (300 ms) so degradation/reconnect is demonstrable in seconds
     const pollMs = process.env.DSH_PET_VERIFY === '1' ? 300 : DSH_POLL_MS;
-    dshClient = createDshStateClient({
-      url: DSH_STATE_URL,
-      fetchFn: (...args) => globalThis.fetch(...args), // Electron 45 main has global fetch
-      intervalMs: pollMs,
-    });
-    dshTimer = setInterval(() => { dshTick(); }, pollMs);
-    log.write('dsh-polling-on', { url: DSH_STATE_URL, intervalMs: pollMs });
+    const reconnectMs = process.env.DSH_PET_VERIFY === '1' ? 600 : DSH_RECONNECT_MS;
+    dshClient = {
+      impl: createDshStateClient({
+        url,
+        fetchFn: (...args) => globalThis.fetch(...args), // Electron 45 main has global fetch
+        intervalMs: pollMs,
+      }),
+      pollMs,
+      reconnectMs,
+      url,
+    };
+    dshDegraded = false;
+    dshPollInFlight = false;
+    clearTimeout(dshTimer);
+    dshTimer = setTimeout(() => { dshTick(); }, pollMs); // recursive schedule: never overlapping polls
+    log.write('dsh-polling-on', { url, intervalMs: pollMs, reconnectMs });
   } else if (!enabled && dshClient) {
-    clearInterval(dshTimer);
+    clearTimeout(dshTimer);
     dshTimer = null;
     dshClient = null;
-    dshWorking = false;
-    dshFormLock = false;
-    log.write('dsh-polling-off', {});
+    dshDegraded = false;
+    dshPollInFlight = false;
+    log.write('dsh-polling-off', { reason: 'user-disabled' });
   }
 }
 
 async function dshTick() {
-  if (!dshClient || !machine) return;
-  let result;
+  if (!dshClient || !controller) return;
+  if (dshPollInFlight) return; // never stack requests (F03)
+  dshPollInFlight = true;
+  let result = null;
   try {
-    result = await dshClient.pollOnce();
+    result = await dshClient.impl.pollOnce();
   } catch {
-    return; // defensive: pollOnce already guards; never crash the scheduler
+    result = { ok: false };
+  } finally {
+    dshPollInFlight = false;
   }
+
   if (result && result.ok && result.changed && result.snapshot) {
+    if (dshDegraded) {
+      dshDegraded = false;
+      log.write('dsh-reconnected', { url: dshClient.url }); // DSH is back: linkage resumes (F03)
+      rebuildTrayMenu();
+    }
     applyDshState(result.snapshot);
-  } else if (dshClient.degraded) {
-    log.write('dsh-degraded', { failures: dshClient.failures });
-    degradeToManual();
+  } else if (dshClient.impl.degraded) {
+    if (!dshDegraded) {
+      dshDegraded = true;
+      dshDegradeObserved = true;
+      log.write('dsh-degraded', { failures: dshClient.impl.failures, mode: 'independent-keep-running' });
+      rebuildTrayMenu();
+    }
+    // Fault: keep the pet running with its current animation; do NOT write stale
+    // states, do NOT flip the user's linkage setting. Slow bounded reconnect only.
+  }
+
+  if (dshClient) {
+    const delay = dshDegraded ? dshClient.reconnectMs : dshClient.pollMs;
+    dshTimer = setTimeout(() => { dshTick(); }, delay);
   }
 }
 
 function applyDshState(snapshot) {
-  const mapped = mapDshState(snapshot);
-  log.write('dsh-state-applied', { state: snapshot.state, source: snapshot.source, anim: mapped.anim, working: mapped.working });
-  // Animation base (transient states ERROR/SUCCESS handled as once-animations on top of base)
-  if (snapshot.state === 'ERROR') {
-    machine.setBase('idle');
-    machine.playOnce('error');
-  } else if (snapshot.state === 'SUCCESS') {
-    machine.setBase('idle');
-    machine.playOnce('review');
-  } else {
-    machine.setBase(mapped.anim);
-  }
-  // Form follows working state — only for characters that actually have both forms.
-  if (mapped.working !== dshWorking) {
-    dshWorking = mapped.working;
-    switchFormForWorking(dshWorking);
-  }
-}
-
-function switchFormForWorking(working) {
-  const forms = registry.filter((p) => p.characterId === activePack?.characterId);
-  const hasSchool = forms.find((p) => /school|校服|default/.test(p.packId));
-  const hasWork = forms.find((p) => /work|战斗/.test(p.packId));
-  if (!hasSchool || !hasWork) return; // single-form character: nothing to lock
-  const target = working ? hasWork : hasSchool;
-  if (target && target.packId !== activePack.packId) {
-    dshFormLock = true;
-    activatePack(target);
-    log.write('dsh-form-switch', { working, packId: target.packId });
-  }
+  if (!controller) return;
+  const r = controller.applyDshState(snapshot);
+  log.write('dsh-state-applied', {
+    state: r.state,
+    base: r.animDesire.base,
+    transient: r.animDesire.transientKey,
+    pack: r.packId,
+    switched: r.packSwitched,
+  });
+  syncFromController(r.packSwitched);
 }
 
 function degradeToManual() {
-  if (!dshClient) return;
+  // superseded by F03 reconnect semantics (kept for verify-hook compat)
   dshDegradeObserved = true;
-  setDshPolling(false);
-  settings.stateSource = 'manual';
-  machine?.setBase('idle');
-  win?.webContents.send('pet:config', configForRenderer());
-  persistSettings();
-  rebuildTrayMenu();
-  log.write('dsh-manual-fallback', {});
+  log.write('dsh-manual-fallback', { mode: 'superseded-by-F03-reconnect' });
 }
 
 // ---------- IPC ----------
 ipcMain.on('pet:ready', () => {
   if (activePack) {
-    win.webContents.send('pet:sprite', { url: pathToFileURL(activePack.spritePath).href });
+    win.webContents.send('pet:sprite', { url: pathToFileURL(activePack.spritePath).href, width: activePack.atlasWidth, height: activePack.atlasHeight });
     win.webContents.send('pet:config', configForRenderer());
   }
 });
@@ -513,8 +592,18 @@ ipcMain.on('pet:drag-end', () => {
   }
   dragSession = null;
 });
-ipcMain.on('pet:click', () => { machine?.playOnce('waving'); });
-ipcMain.on('pet:dblclick', () => { machine?.playOnce('jumping'); });
+ipcMain.on('pet:click', () => { controller?.applyLocalAction('waving'); });
+ipcMain.on('pet:dblclick', () => { controller?.applyLocalAction('jumping'); });
+// F05: broken/foreign atlas image -> drop the pack, fall back to another one
+ipcMain.on('pet:sprite-error', (_e, info) => {
+  log.write('sprite-load-failed', { packId: activePack?.packId, info });
+  const alternative = registry.find((p) => p.packId !== controller?.activePackId);
+  if (alternative && controller) {
+    controller.setManualForm(alternative.packId);
+    syncFromController(true);
+    log.write('sprite-fallback', { packId: alternative.packId });
+  }
+});
 
 // ---------- settings persistence ----------
 let saveTimer = null;
@@ -536,7 +625,19 @@ function gracefulQuit() {
   quitRequested = true;
   clearTimeout(quitTimer);
   quitTimer = setTimeout(() => app.exit(0), 3000); // D1: ≤3s self-exit guard
-  try { clearInterval(tickTimer); clearInterval(gazeTimer); if (dshTimer) clearInterval(dshTimer); } catch {}
+  try { clearInterval(tickTimer); clearInterval(gazeTimer); if (dshTimer) clearTimeout(dshTimer); } catch {}
+  // F08: persist the latest settings (incl. current position) SYNCHRONOUSLY
+  // before teardown so a quit never loses the last drag position.
+  try {
+    if (win && !win.isDestroyed()) {
+      const [x, y] = win.getPosition();
+      if (Number.isFinite(x) && Number.isFinite(y)) settings.position = { x, y };
+    }
+    saveSettings(SETTINGS_PATH, settings); // synchronous node:fs write
+    log.write('settings-saved-on-quit', { path: SETTINGS_PATH });
+  } catch (err) {
+    log.write('settings-save-on-quit-failed', { error: String(err?.message ?? err) });
+  }
   try { tray?.destroy(); } catch {}
   try { win?.destroy(); } catch {}
   app.quit();

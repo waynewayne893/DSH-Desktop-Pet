@@ -52,13 +52,14 @@ test('agent/status running -> WORKING/REAL, idle -> IDLE/REAL', () => {
   assert.equal(s.source, 'REAL');
 });
 
-test('agent/error -> ERROR/REAL with TTL; approval/request -> WAITING_APPROVAL/REAL', () => {
+test('agent/error -> ERROR/REAL; error outranks approval while active (F07 priority)', () => {
   const ctx = mockCtx();
   const api = applyPlugin(ctx, {});
   ctx.__emit('agent/error', { error: new Error('x') });
   assert.equal(api.stateStore.snapshot().state, 'ERROR');
   ctx.__emit('approval/request', {});
-  assert.equal(api.stateStore.snapshot().state, 'WAITING_APPROVAL');
+  assert.equal(api.stateStore.snapshot().state, 'ERROR'); // ERROR > WAITING_APPROVAL (same-tick)
+  // TTL decay is covered with injected clocks in agents.test.mjs
 });
 
 test('unknown agent/status value degrades safely without throwing', () => {

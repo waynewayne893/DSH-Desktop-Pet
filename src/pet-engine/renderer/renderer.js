@@ -39,10 +39,23 @@ function draw() {
   ctx.restore();
 }
 
-window.pet.onSprite(({ url }) => {
+window.pet.onSprite(({ url, width, height }) => {
   const img = new Image();
-  img.onload = () => { spriteImg = img; draw(); };
-  img.onerror = () => { spriteImg = null; };
+  img.onload = () => {
+    // F05: decoded-size sanity — wrong or absurd atlas images degrade, never render
+    const maxDim = 8192;
+    const expectedOk = width && height
+      ? img.naturalWidth === width && img.naturalHeight === height
+      : true;
+    if (!expectedOk || img.naturalWidth > maxDim || img.naturalHeight > maxDim) {
+      spriteImg = null;
+      window.pet.spriteError({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, expectedWidth: width, expectedHeight: height });
+      return;
+    }
+    spriteImg = img;
+    draw();
+  };
+  img.onerror = () => { spriteImg = null; window.pet.spriteError({ reason: 'decode-failed' }); };
   img.src = url;
 });
 

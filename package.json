@@ -5,9 +5,10 @@
   "type": "module",
   "description": "DSH Desktop Pet — independent pet engine + DSH Cordis adapter plugin + character pack system",
   "scripts": {
-    "test": "node --test \"tests/plugin/*.test.mjs\"",
+    "test": "node --test \"tests/**/*.test.mjs\"",
     "scan": "node scripts/scan-secrets.mjs",
-    "pack:plugin": "npm pack ./src/plugin --pack-destination artifacts/m1"
+    "pack:plugin": "npm pack ./src/plugin --pack-destination artifacts/plugin",
+    "build:rc": "node scripts/build-rc.mjs"
   },
   "engines": {
     "node": ">=20"

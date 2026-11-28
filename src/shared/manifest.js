@@ -72,6 +72,9 @@ export function validateManifest(m) {
     const fb = st.fallback;
     if (!fb || typeof fb.row !== 'number') fail('states.fallback.row required');
     if (st.gaze && !(Array.isArray(st.gaze.rows) && st.gaze.rows.length === 2)) fail('states.gaze.rows must be [rowA,rowB]');
+    if (st.gaze && !(Number.isFinite(st.gaze.sectorDegrees) && st.gaze.sectorDegrees >= 1 && st.gaze.sectorDegrees <= 90)) {
+      fail('states.gaze.sectorDegrees must be 1..90');
+    }
     for (const key of KNOWN_STATE_KEYS) {
       const s = st[key];
       if (!s || key === 'gaze') continue;

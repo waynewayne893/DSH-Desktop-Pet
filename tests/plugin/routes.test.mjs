@@ -59,24 +59,56 @@ test('health dispatch returns minimal fields only', async () => {
   );
 });
 
-test('unknown suffix returns 404, root returns index', async () => {
+test('unknown suffix returns 404, root returns index (probe hidden by default, F05)', async () => {
   const { ctx, registered } = makeMockCtx();
   applyPlugin(ctx, {});
   const mount = findMount(registered);
   const notFound = await mount.resource(new Request('http://127.0.0.1/dsh-desktop-pet/nope'));
   assert.equal(notFound.status, 404);
   const index = await getJson(mount, '/');
-  assert.deepEqual(index.endpoints, ['/health', '/version', '/state', '/probe']);
+  assert.deepEqual(index.endpoints, ['/health', '/version', '/state']); // probe not advertised
 });
 
-test('probe endpoint returns type names only (read-only service probe)', async () => {
+test('F05: /probe is 404 by default (production diagnostics off)', async () => {
   const { ctx, registered } = makeMockCtx();
   applyPlugin(ctx, {});
+  const mount = findMount(registered);
+  const res = await mount.resource(new Request('http://127.0.0.1/dsh-desktop-pet/probe'));
+  assert.equal(res.status, 404);
+});
+
+test('probe endpoint returns type names only (read-only service probe, opt-in)', async () => {
+  const { ctx, registered } = makeMockCtx();
+  applyPlugin(ctx, { probeEnabled: true });
   const mount = findMount(registered);
   const probe = await getJson(mount, '/probe');
   assert.equal(probe.note.includes('typeof'), true);
   assert.ok(probe.ctxOwnKeys.includes('webServer'));
   assert.equal(typeof probe.serviceProbe.electron, 'string');
+});
+
+test('F05: non-GET methods rejected with 405 (route mutation impossible)', async () => {
+  const { ctx, registered } = makeMockCtx();
+  applyPlugin(ctx, {});
+  const mount = findMount(registered);
+  for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
+    const res = await mount.resource(new Request('http://127.0.0.1/dsh-desktop-pet/state', { method }));
+    assert.equal(res.status, 405, method);
+  }
+  const get = await getJson(mount, '/state');
+  assert.equal(get.protocolVersion, 'dsh-desktop-pet-state/v1');
+});
+
+test('F05: plugin can be re-applied on the same ctx after dispose (enable/disable/reload)', () => {
+  const { ctx, registered, disposers } = makeMockCtx();
+  const first = applyPlugin(ctx, {});
+  assert.equal(first.configured, true);
+  // host teardown: run all registered disposers
+  for (const d of disposers) { try { d(); } catch {} }
+  // reload on the SAME context must not hit ALREADY_APPLIED
+  const second = applyPlugin(ctx, {});
+  assert.equal(second.configured, true);
+  assert.ok(registered.length >= 2); // mount re-registered
 });
 
 test('version endpoint exposes protocol and ctx service names (probe A/B evidence)', async () => {

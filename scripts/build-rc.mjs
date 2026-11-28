@@ -60,14 +60,25 @@ for (const [from, to] of COPY_LIST) {
   cpSync(src, dest, { recursive: true });
 }
 
-// plugin tgz (built by npm pack beforehand) + its hash
-const tgzSrc = join(ROOT, 'artifacts', 'm3', 'local-dsh-desktop-pet-0.2.0-alpha.2.tgz');
+// plugin tgz — built FRESH by this script (F06: no dependence on historical artifacts)
+mkdirSync(join(ROOT, 'artifacts', 'plugin'), { recursive: true });
+const packOut = execFileSync('npm', ['pack', join(ROOT, 'src', 'plugin'), '--pack-destination', join(ROOT, 'artifacts', 'plugin')], {
+  encoding: 'utf8',
+  cwd: ROOT,
+  shell: true, // npm on Windows needs the shell shim
+}).trim().split('\n').pop().trim(); // npm prints the tarball filename on the last line
+const tgzName = /local-dsh-desktop-pet-[\w.-]+\.tgz/.exec(packOut)?.[0];
+if (!tgzName) {
+  console.error(`[build-rc] npm pack output not recognized: ${packOut}`);
+  process.exit(1);
+}
+const tgzSrc = join(ROOT, 'artifacts', 'plugin', tgzName);
 if (!existsSync(tgzSrc)) {
-  console.error('[build-rc] missing plugin tgz — run: npm pack ./src/plugin --pack-destination artifacts/m3');
+  console.error(`[build-rc] pack output missing: ${tgzSrc}`);
   process.exit(1);
 }
 mkdirSync(join(OUT, 'plugin'), { recursive: true });
-cpSync(tgzSrc, join(OUT, 'plugin', 'local-dsh-desktop-pet-0.2.0-alpha.2.tgz'));
+cpSync(tgzSrc, join(OUT, 'plugin', tgzName));
 
 // launcher scripts (Windows cmd, no admin rights, no global installs)
 writeFileSync(join(OUT, 'install.cmd'), [

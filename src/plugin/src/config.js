@@ -9,6 +9,7 @@ const SCHEMA = {
   routePrefix: { type: 'string', default: '/dsh-desktop-pet' },
   stateSource: { type: 'enum', enum: ['MOCK', 'REAL', 'UNAVAILABLE'], default: 'MOCK' },
   agentEvents: { type: 'boolean', default: true },
+  probeEnabled: { type: 'boolean', default: false }, // F05: diagnostics off in production
   logDir: { type: 'string', optional: true },
   ownershipDir: { type: 'string', optional: true },
 };

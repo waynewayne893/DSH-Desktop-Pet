@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   paused: false,
   gazeEnabled: true,
   stateSource: 'manual',                   // manual | dsh (M3)
+  stateUrl: null,                          // F03: configurable state endpoint; null = default loopback URL
 });
 
 const SCALE_MIN = 0.5, SCALE_MAX = 2.0;
@@ -43,6 +44,15 @@ export function sanitizeSettings(input) {
   if (typeof s.paused === 'boolean') out.paused = s.paused;
   if (typeof s.gazeEnabled === 'boolean') out.gazeEnabled = s.gazeEnabled;
   if (s.stateSource === 'manual' || s.stateSource === 'dsh') out.stateSource = s.stateSource;
+  // F03: configurable state endpoint — loopback-only http(s) URL or null (default)
+  if (typeof s.stateUrl === 'string' && s.stateUrl.length > 0 && s.stateUrl.length <= 512) {
+    try {
+      const u = new URL(s.stateUrl);
+      const host = u.hostname.toLowerCase();
+      const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+      if (loopback) out.stateUrl = s.stateUrl; // non-loopback values are dropped (security default)
+    } catch { /* invalid URL dropped */ }
+  }
   return out;
 }
 

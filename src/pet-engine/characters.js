@@ -6,19 +6,57 @@
  * Pack layout (P0-5A): <root>/<packId>/dsh/character.manifest.json
  *                       <root>/<packId>/pack/<spritesheet file>
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, lstatSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { validateManifest } from '../shared/manifest.js';
 import { createAtlasLayout } from '../shared/atlas.js';
+
+// F05 limits — a character pack is DATA ONLY and must never blow up the engine.
+export const MAX_MANIFEST_BYTES = 256 * 1024;    // 256 KB manifest ceiling
+export const MAX_SPRITE_BYTES = 64 * 1024 * 1024; // 64 MB spritesheet ceiling
+export const MAX_ATLAS_PIXELS = 8192 * 8192;      // decoded pixel budget
+
+/** F05: resolve a path and confirm it stays inside `root` (realpath boundary). */
+function withinRoot(rootReal, target) {
+  let real;
+  try {
+    real = realpathSync(target);
+  } catch {
+    return false;
+  }
+  const normRoot = rootReal.toLowerCase().endsWith(sep) ? rootReal : rootReal + sep;
+  return real.toLowerCase().startsWith(normRoot.toLowerCase());
+}
+
+/** F05: reject symlinks / directory junctions anywhere along the pack path. */
+function hasSymlinkAncestor(root, target) {
+  let cur = resolve(target);
+  const stop = resolve(root);
+  while (cur.length > stop.length) {
+    try {
+      if (lstatSync(cur).isSymbolicLink()) return true;
+    } catch {
+      return true; // unreadable link segment — treat as unsafe
+    }
+    const parent = resolve(cur, '..');
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return false;
+}
 
 export function scanPackRoots(roots, log = { write() {} }) {
   const registry = [];
   for (const root of roots) {
     let entries = [];
+    let rootReal = null;
     try {
       if (!existsSync(root)) continue;
-      entries = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+      rootReal = realpathSync(root);
+      entries = readdirSync(root, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && !e.isSymbolicLink()) // F05: no symlinked pack dirs
+        .map((e) => e.name);
     } catch (err) {
       log.write('pack-scan-failed', { root, error: String(err?.message ?? err) });
       continue;
@@ -27,8 +65,18 @@ export function scanPackRoots(roots, log = { write() {} }) {
       const packRoot = join(root, dir);
       const manifestPath = join(packRoot, 'dsh', 'character.manifest.json');
       if (!existsSync(manifestPath)) continue;
+      // F05: realpath containment for the whole pack tree
+      if (!withinRoot(rootReal, packRoot) || hasSymlinkAncestor(rootReal, packRoot)) {
+        log.write('pack-path-unsafe', { packRoot });
+        continue;
+      }
       let manifest;
       try {
+        const stat = statSync(manifestPath);
+        if (!stat.isFile() || stat.size > MAX_MANIFEST_BYTES) {
+          log.write('pack-manifest-oversize', { packRoot, size: stat.size, limit: MAX_MANIFEST_BYTES });
+          continue;
+        }
         manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
       } catch (err) {
         log.write('pack-manifest-unreadable', { packRoot, error: String(err?.message ?? err) });
@@ -48,6 +96,30 @@ export function scanPackRoots(roots, log = { write() {} }) {
       const spritePath = join(packRoot, spriteRel);
       if (!existsSync(spritePath)) {
         log.write('pack-sprite-missing', { packRoot, spriteRel });
+        continue;
+      }
+      if (!withinRoot(rootReal, spritePath) || hasSymlinkAncestor(rootReal, spritePath)) {
+        log.write('pack-sprite-path-unsafe', { packRoot, spriteRel });
+        continue;
+      }
+      try {
+        const sStat = statSync(spritePath);
+        if (!sStat.isFile() || sStat.size > MAX_SPRITE_BYTES) {
+          log.write('pack-sprite-oversize', { packRoot, size: sStat.size, limit: MAX_SPRITE_BYTES });
+          continue;
+        }
+      } catch (err) {
+        log.write('pack-sprite-stat-failed', { packRoot, error: String(err?.message ?? err) });
+        continue;
+      }
+      // atlas dimension budget from manifest (decoded-size check happens at load)
+      const atlasPixels = manifest.atlas.cell.width * manifest.atlas.cell.height *
+        manifest.atlas.framesPerRow.length * Math.max(...manifest.atlas.framesPerRow);
+      const atlasCols = Math.max(...manifest.atlas.framesPerRow);
+      const atlasW = atlasCols * manifest.atlas.cell.width;
+      const atlasH = manifest.atlas.framesPerRow.length * manifest.atlas.cell.height;
+      if (atlasW * atlasH > MAX_ATLAS_PIXELS) {
+        log.write('pack-atlas-oversize', { packRoot, atlasW, atlasH });
         continue;
       }
       // optional integrity check (declared sha256 must match the file on disk)
@@ -73,6 +145,8 @@ export function scanPackRoots(roots, log = { write() {} }) {
         manifestPath,
         spritePath,
         spriteUrl: spritePath.replace(/\\/g, '/'),
+        atlasWidth: atlasW,
+        atlasHeight: atlasH,
         layout: createAtlasLayout({
           cellWidth: manifest.atlas.cell.width,
           cellHeight: manifest.atlas.cell.height,

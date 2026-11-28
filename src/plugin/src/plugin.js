@@ -1,11 +1,12 @@
 import { loadConfig } from './config.js';
 import { createStateStore, PROTOCOL_VERSION, STATES } from './state.js';
+import { createAgentAggregator } from './agents.js';
 import { createLogger } from './logger.js';
 import { failIf } from './errors.js';
 
 const NAME = '@local/dsh-desktop-pet';
 const VERSION = '0.2.0-alpha.2';
-const applied = new WeakSet(); // duplicate-application guard (per ctx)
+const applied = new WeakSet(); // duplicate-application guard (per ctx; cleared on dispose — F05 reload)
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -92,36 +93,56 @@ export function applyPlugin(ctx, rawConfig) {
     // working pattern (kind:"prefix" + resource(request) -> Response). The
     // earlier 3x kind:"exact" two-segment routes never resolved on the host
     // (PROJ-RT finding, M1 cycle 1).
-    ctx.effect(() =>
-      ctx.webServer.register({
+    // F05: GET-only (405 otherwise); /probe requires config.probeEnabled
+    // (diagnostics default OFF in production — service/type enumeration is not
+    // needed at runtime).
+    ctx.effect(() => {
+      const unregister = ctx.webServer.register({
         kind: 'prefix',
         path: config.routePrefix,
         resource: (request) => {
+          if (request && typeof request.method === 'string' && request.method !== 'GET' && request.method !== 'HEAD') {
+            return json({ error: 'method not allowed' }, 405);
+          }
           const { pathname } = new URL(request.url);
           const suffix = pathname.replace(/\/+$/, '').slice(config.routePrefix.length) || '/';
           if (suffix === '/health') return routes.health();
           if (suffix === '/version') return routes.version();
           if (suffix === '/state') return routes.state();
-          if (suffix === '/probe') return routes.probe();
+          if (suffix === '/probe') {
+            if (!config.probeEnabled) return json({ error: 'probe disabled (set config.probeEnabled=true for diagnostics)' }, 404);
+            return routes.probe();
+          }
           if (suffix === '/' || suffix === '') {
-            return json({ name: NAME, endpoints: ['/health', '/version', '/state', '/probe'] });
+            return json({
+              name: NAME,
+              endpoints: config.probeEnabled ? ['/health', '/version', '/state', '/probe'] : ['/health', '/version', '/state'],
+            });
           }
           return json({ error: 'not found' }, 404);
         },
-      }),
-    );
+      });
+      // F05: dispose also clears the duplicate-application guard so the host can
+      // reload/re-enable the plugin on the same context without a false ALREADY_APPLIED.
+      return () => {
+        try { unregister?.(); } catch {}
+        applied.delete(ctx);
+      };
+    });
     mounted = 1;
   } catch (error) {
     log.write('mount-failed', { path: config.routePrefix, error: String(error?.message ?? error) });
   }
 
-  // ---------- M3 T2: real agent event adapter (D7 probe findings) ----------
+  // ---------- M3 T2 + GOAL-02 F07: real agent event adapter ----------
   // Host events (STATIC evidence from the DSH app bundle's own API catalog):
   //   'agent/status'  payload {agent, status: 'idle'|'running'}  @mode emit
   //   'agent/error'   payload {agent, error}
   //   'agent/created' / 'agent/disposed'  payload {agent}
-  //   'approval/request' — permission requests (WAITING_APPROVAL)
+  //   'approval/request' — permission requests (global timed overlay)
   // Scope-filtered dispatch: pass {global:true} to receive all agents.
+  // Per-agent aggregation (F07): identity = payload.agent.id (host convention);
+  // events without an id fold into 'unidentified' — never fabricated.
   // Payloads carry agent metadata only — never session text or user content.
   if (config.agentEvents) {
     let onFn = null;
@@ -135,26 +156,40 @@ export function applyPlugin(ctx, rawConfig) {
     if (onFn) {
       try {
         const disposers = [];
+        const aggregator = createAgentAggregator();
+        const publish = () => {
+          const agg = aggregator.aggregate();
+          // REAL source only — the adapter is the sole REAL producer (F02).
+          stateStore.setState({
+            state: agg.state,
+            source: 'REAL',
+            ttlSec: agg.state === 'WORKING' ? 600 : 300,
+            note: agg.note,
+          });
+        };
         const listen = (event, map) => {
           disposers.push(onFn(event, (payload) => {
             try {
               map(payload);
+              publish();
             } catch (err) {
               log.write('agent-event-handler-error', { event, error: String(err?.message ?? err) });
             }
           }, { global: true }));
         };
-        listen('agent/status', ({ status } = {}) => {
-          if (status === 'running') stateStore.setState({ state: 'WORKING', source: 'REAL', ttlSec: 300, note: 'agent/status running' });
-          else if (status === 'idle') stateStore.setState({ state: 'IDLE', source: 'REAL', note: 'agent/status idle' });
-          else stateStore.setState({ state: 'UNAVAILABLE', source: 'REAL', note: `agent/status ${String(status)}` });
-        });
-        listen('agent/error', () => stateStore.setState({ state: 'ERROR', source: 'REAL', ttlSec: 120, note: 'agent/error' }));
-        listen('approval/request', () => stateStore.setState({ state: 'WAITING_APPROVAL', source: 'REAL', ttlSec: 600, note: 'approval/request' }));
-        listen('agent/created', () => stateStore.setState({ state: 'IDLE', source: 'REAL', note: 'agent/created' }));
-        listen('agent/disposed', () => stateStore.setState({ state: 'IDLE', source: 'REAL', note: 'agent/disposed' }));
+        listen('agent/status', (payload) => aggregator.onAgentStatus(payload));
+        listen('agent/error', () => aggregator.onAgentError());
+        listen('approval/request', () => aggregator.onApprovalRequest());
+        listen('agent/created', (payload) => aggregator.onAgentCreated(payload));
+        listen('agent/disposed', (payload) => aggregator.onAgentDisposed(payload));
+        // F02 heartbeat: re-assert the aggregate so a long-lived WORKING task's
+        // TTL is refreshed instead of silently decaying to UNAVAILABLE.
+        const HEARTBEAT_MS = 30000;
+        const heartbeat = setInterval(publish, HEARTBEAT_MS);
+        if (typeof heartbeat.unref === 'function') heartbeat.unref();
+        disposers.push(() => clearInterval(heartbeat));
         ctx.effect(() => () => disposers.forEach((d) => { try { d(); } catch {} }));
-        log.write('agent-listeners-registered', { via, events: ['agent/status', 'agent/error', 'approval/request', 'agent/created', 'agent/disposed'] });
+        log.write('agent-listeners-registered', { via, events: ['agent/status', 'agent/error', 'approval/request', 'agent/created', 'agent/disposed'], heartbeatMs: HEARTBEAT_MS });
       } catch (error) {
         log.write('agent-listener-register-failed', { error: String(error?.message ?? error) });
       }

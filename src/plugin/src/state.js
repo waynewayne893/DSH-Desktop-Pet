@@ -58,6 +58,9 @@ export function createStateStore({ clock = () => Date.now() } = {}) {
     /**
      * @param {{state:string, source?:string, ttlSec?:number|null, note?:string|null}} update
      * Unknown state -> degrade to IDLE with source UNAVAILABLE (never throws).
+     * F02: a same-state update carrying a TTL REFRESHES the expiry (updatedAt
+     * stays stable for downstream hysteresis) — a long-lived WORKING task must
+     * not silently fall back to UNAVAILABLE just because its first TTL elapsed.
      */
     setState(update) {
       const input = update && typeof update === 'object' ? update : {};
@@ -69,13 +72,17 @@ export function createStateStore({ clock = () => Date.now() } = {}) {
       const ttlSec = Number.isFinite(input.ttlSec) && input.ttlSec > 0 ? input.ttlSec : null;
       const expiresAtMs = ttlSec === null ? null : clock() + ttlSec * 1000;
 
-      // Same-state dedup: keep original updatedAt so downstream hysteresis logic stays stable.
+      // Same-state dedup: keep original updatedAt; refresh TTL when re-asserted.
       if (
         current &&
         current.state === state &&
         current.source === source &&
         current.note === (input.note ?? null)
       ) {
+        if (current._expiresAtMs !== expiresAtMs) {
+          current._expiresAtMs = expiresAtMs;
+          current.expiresAt = expiresAtMs === null ? null : new Date(expiresAtMs).toISOString();
+        }
         return snapshot();
       }
       current = {

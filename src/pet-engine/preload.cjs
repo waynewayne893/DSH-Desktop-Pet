@@ -11,4 +11,5 @@ contextBridge.exposeInMainWorld('pet', {
   click: () => ipcRenderer.send('pet:click'),
   dblclick: () => ipcRenderer.send('pet:dblclick'),
   ready: () => ipcRenderer.send('pet:ready'),
+  spriteError: (info) => ipcRenderer.send('pet:sprite-error', info), // F05: broken-image degrade
 });
