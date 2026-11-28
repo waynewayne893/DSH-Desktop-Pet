@@ -146,3 +146,26 @@ test('flip flag for moving-left variant', () => {
   const f = m.currentFrame();
   assert.equal(f.flip, true); // moving with flipForLeft -> flip (direction selection done by caller)
 });
+
+// ---------- GOAL-03 M1 / G02-F03: tick() rect coherence ----------
+
+test('G02-F03: tick() attaches a rect computed from the SAME frame it returns', () => {
+  let t = 0;
+  const m = machine(() => t);
+  m.setBase('idle');
+  for (let i = 0; i < 40; i++) {
+    t += 100;
+    const f = m.tick();
+    const r = m.rectFor(f);
+    assert.deepEqual(r, f.rect, `rect desync at tick ${i}`);
+    assert.equal(f.rect.x, f.col * 192);
+    assert.equal(f.rect.y, f.row * 208);
+  }
+});
+
+test('G02-F03: rectFor guards transparent padding to the fallback cell', () => {
+  const m = machine(() => 0);
+  const bad = { row: 0, col: 7 }; // row 0 has 6 valid frames -> col 7 is padding
+  const r = m.rectFor(bad);
+  assert.deepEqual(r, { x: 0, y: 0, width: 192, height: 208 });
+});

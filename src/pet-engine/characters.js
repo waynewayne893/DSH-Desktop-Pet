@@ -61,13 +61,35 @@ export function scanPackRoots(roots, log = { write() {} }) {
       log.write('pack-scan-failed', { root, error: String(err?.message ?? err) });
       continue;
     }
+    const seenPackIds = new Set(); // F04: duplicate pack-id isolation (first wins, later skipped)
     for (const dir of entries) {
       const packRoot = join(root, dir);
       const manifestPath = join(packRoot, 'dsh', 'character.manifest.json');
       if (!existsSync(manifestPath)) continue;
-      // F05: realpath containment for the whole pack tree
+      // F05/F04: realpath containment for the whole pack tree (public root AND pack root)
       if (!withinRoot(rootReal, packRoot) || hasSymlinkAncestor(rootReal, packRoot)) {
         log.write('pack-path-unsafe', { packRoot });
+        continue;
+      }
+      let packRootReal;
+      try {
+        packRootReal = realpathSync(packRoot);
+      } catch {
+        log.write('pack-path-unsafe', { packRoot, reason: 'realpath-failed' });
+        continue;
+      }
+      // F04: the manifest FILE itself — must be a regular, non-linked file inside its pack
+      if (!withinRoot(packRootReal, manifestPath) || hasSymlinkAncestor(packRootReal, manifestPath)) {
+        log.write('pack-manifest-path-unsafe', { packRoot });
+        continue;
+      }
+      try {
+        const mStat = lstatSync(manifestPath);
+        if (mStat.isSymbolicLink()) {
+          log.write('pack-manifest-path-unsafe', { packRoot, reason: 'symlink' });
+          continue;
+        }
+      } catch {
         continue;
       }
       let manifest;
@@ -92,14 +114,29 @@ export function scanPackRoots(roots, log = { write() {} }) {
         log.write('pack-id-mismatch', { packRoot, manifestId: manifest.id });
         continue;
       }
+      // F04: duplicate pack ids — the first valid registration wins; later copies are isolated
+      if (seenPackIds.has(manifest.id)) {
+        log.write('pack-id-duplicate', { packRoot, packId: manifest.id });
+        continue;
+      }
+      seenPackIds.add(manifest.id);
       const spriteRel = manifest.packFormat.spritesheet; // validated relative, no traversal
       const spritePath = join(packRoot, spriteRel);
       if (!existsSync(spritePath)) {
         log.write('pack-sprite-missing', { packRoot, spriteRel });
         continue;
       }
-      if (!withinRoot(rootReal, spritePath) || hasSymlinkAncestor(rootReal, spritePath)) {
+      // F04: sprite containment is enforced against the PACK root (not just the public root)
+      if (!withinRoot(packRootReal, spritePath) || hasSymlinkAncestor(packRootReal, spritePath)) {
         log.write('pack-sprite-path-unsafe', { packRoot, spriteRel });
+        continue;
+      }
+      try {
+        if (lstatSync(spritePath).isSymbolicLink()) {
+          log.write('pack-sprite-path-unsafe', { packRoot, spriteRel, reason: 'symlink' });
+          continue;
+        }
+      } catch {
         continue;
       }
       try {

@@ -173,3 +173,45 @@ test('F01 transition table covers all ten protocol states', () => {
   }
   assert.equal(resolveTransition('WARP').base, 'idle');
 });
+
+// ---------- GOAL-03 M1 / G02-F03 regressions ----------
+
+test('G02-F03: finished transient clears from the desire slot (no replay on costume switch)', () => {
+  const c = controller();
+  c.applyLocalAction('waving'); // 4 frames x 3 plays = 12 ticks
+  for (let i = 0; i < 12; i++) c.tick();
+  assert.equal(c.animDesire.transientKey, null, 'transient must clear when playback ends');
+  const r = c.setManualForm('asuka-work');
+  assert.equal(r.switched, true);
+  assert.equal(c.machine.isTransient, false, 'costume switch must not replay a finished action');
+  assert.equal(c.machine.currentFrame().state, 'idle');
+});
+
+test('G02-F03: in-progress transient is preserved across costume switch, then cleared at end', () => {
+  const c = controller();
+  c.applyLocalAction('jumping'); // 5 frames x 3
+  c.tick();
+  c.setManualForm('asuka-work');
+  assert.equal(c.machine.isTransient, true, 'in-flight transient keeps playing after switch');
+  assert.equal(c.machine.currentFrame().state, 'jumping');
+  for (let i = 0; i < 20; i++) c.tick();
+  assert.equal(c.animDesire.transientKey, null);
+  assert.equal(c.machine.currentFrame().state, 'idle');
+});
+
+test('G02-F03: DSH transition overrides a local transient in progress (documented priority)', () => {
+  const c = controller();
+  c.applyLocalAction('waving');
+  c.applyDshState(SNAP('WORKING'));
+  assert.equal(c.animDesire.base, 'working');
+  assert.equal(c.animDesire.transientKey, null, 'DSH transition supersedes local transient');
+});
+
+test('G02-F03: error transient via DSH also clears when finished', () => {
+  const c = controller();
+  c.applyDshState(SNAP('ERROR')); // row5 x3 = 24 ticks
+  assert.equal(c.animDesire.transientKey, 'error');
+  for (let i = 0; i < 24; i++) c.tick();
+  assert.equal(c.animDesire.transientKey, null);
+  assert.equal(c.machine.currentFrame().state, 'idle');
+});

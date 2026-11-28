@@ -74,6 +74,23 @@ export function createPetController({ packs, initialPackId, machineFactory = cre
     if (animDesire.transientKey) machine.playOnce(animDesire.transientKey);
   }
 
+  /**
+   * F03: advance the active machine AND keep the desire slot in sync — a
+   * finished transient is cleared so a later costume switch cannot replay an
+   * already-finished action. Priority (documented rule): a fresh DSH state
+   * transition overwrites the desire slot (incl. any local transient in
+   * progress); gaze stays a machine-internal base-idle layer; manual actions
+   * set the transient desire and are cleared here exactly when playback ends.
+   */
+  function tick() {
+    if (!machine) return null;
+    const out = machine.tick();
+    if (animDesire.transientKey && !machine.isTransient) {
+      animDesire.transientKey = null; // playback finished — never re-triggered by a costume switch
+    }
+    return out;
+  }
+
   const controller = {
     get activePackId() { return activePackId; },
     get machine() { return machine; },
@@ -81,6 +98,8 @@ export function createPetController({ packs, initialPackId, machineFactory = cre
     get dshWorking() { return dshWorking; },
     get paused() { return paused; },
     get manualFormId() { return manualFormId; },
+
+    tick, // F03: single scheduler entry — advances machine + syncs transient residue
 
     setPaused(p) {
       if (typeof p !== 'boolean') return;

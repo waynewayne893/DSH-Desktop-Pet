@@ -22,8 +22,17 @@ export function applyPlugin(ctx, rawConfig) {
   failIf(applied.has(ctx), 'ALREADY_APPLIED', 'this plugin is already applied to the current context');
   applied.add(ctx);
 
-  const config = loadConfig(rawConfig);
-  if (!config.enabled) return { configured: false };
+  let config;
+  try {
+    config = loadConfig(rawConfig);
+  } catch (err) {
+    applied.delete(ctx); // G02-F05: a failed init must not poison the reload guard
+    throw err;
+  }
+  if (!config.enabled) {
+    applied.delete(ctx); // disabled apply is not an application — keep the context reloadable
+    return { configured: false };
+  }
 
   const log = createLogger({ dir: config.logDir, name: 'plugin' });
   const stateStore = createStateStore();
@@ -167,21 +176,28 @@ export function applyPlugin(ctx, rawConfig) {
             note: agg.note,
           });
         };
-        const listen = (event, map) => {
-          disposers.push(onFn(event, (payload) => {
-            try {
-              map(payload);
-              publish();
-            } catch (err) {
-              log.write('agent-event-handler-error', { event, error: String(err?.message ?? err) });
-            }
-          }, { global: true }));
-        };
-        listen('agent/status', (payload) => aggregator.onAgentStatus(payload));
-        listen('agent/error', () => aggregator.onAgentError());
-        listen('approval/request', () => aggregator.onApprovalRequest());
-        listen('agent/created', (payload) => aggregator.onAgentCreated(payload));
-        listen('agent/disposed', (payload) => aggregator.onAgentDisposed(payload));
+        let listen = null;
+        try {
+          listen = (event, map) => {
+            disposers.push(onFn(event, (payload) => {
+              try {
+                map(payload);
+                publish();
+              } catch (err) {
+                log.write('agent-event-handler-error', { event, error: String(err?.message ?? err) });
+              }
+            }, { global: true }));
+          };
+          listen('agent/status', (payload) => aggregator.onAgentStatus(payload));
+          listen('agent/error', () => aggregator.onAgentError());
+          listen('approval/request', () => aggregator.onApprovalRequest());
+          listen('agent/created', (payload) => aggregator.onAgentCreated(payload));
+          listen('agent/disposed', (payload) => aggregator.onAgentDisposed(payload));
+        } catch (err) {
+          // G02-F05: a mid-registration failure must not leak earlier listeners
+          disposers.forEach((d) => { try { d(); } catch {} });
+          throw err;
+        }
         // F02 heartbeat: re-assert the aggregate so a long-lived WORKING task's
         // TTL is refreshed instead of silently decaying to UNAVAILABLE.
         const HEARTBEAT_MS = 30000;

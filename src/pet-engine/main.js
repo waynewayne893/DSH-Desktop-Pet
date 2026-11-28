@@ -20,7 +20,7 @@ import { parseManagedArgs, writeOwnershipFile, watchParentStdin } from './manage
 import { createTrayIconPng } from './trayicon.js';
 import { scanPackRoots, groupByCharacter } from './characters.js';
 import { createPetController } from './petcontroller.js';
-import { createDshStateClient } from './stateclient.js';
+import { createDshPoller } from './dshpoll.js';
 import { createLogger } from './logger.js';
 
 app.disableHardwareAcceleration(); // spike-proven: required for capturePage + stable transparent windows here
@@ -37,7 +37,12 @@ const GAZE_POLL_MS = 80;
 const FPS = 10;                   // matches anim.js frame math
 
 const log = createLogger({ dir: join(app.getPath('userData'), 'logs'), name: 'engine' });
-log.write('engine-start', { argv: process.argv.slice(2), versions: process.versions });
+// G02-F05: never log raw argv — managed-mode args carry an ownership token and
+// could carry auth-looking values. Log only the mode flag.
+log.write('engine-start', {
+  mode: process.argv.includes('--managed') ? 'MANAGED(experimental)' : 'INDEPENDENT',
+  versions: process.versions,
+});
 
 const SETTINGS_PATH = join(app.getPath('userData'), 'settings.json');
 let settings = loadSettings(SETTINGS_PATH).settings;
@@ -48,16 +53,16 @@ let machine = null;
 let activePack = null;
 let registry = [];
 let controller = null; // F01: costume/animation decoupling owner
+let dshPoller = null; // G02-F01/F02: generation-guarded polling chain
 let tickTimer = null;
 let gazeTimer = null;
-let dshTimer = null;
-let dshClient = null;
 let dragSession = null; // {startX, startY, winX, winY}
 let lastFrameKey = '';
 let lastFramePushAt = null;
 let perfFrameGaps = null; // non-null while DSH_PET_PERF sampling is active
 let quitRequested = false;
 let dshDegradeObserved = false; // verify-hook evidence: degradation path was exercised
+const failedFallbackPacks = new Set(); // F04: broken-pack fallback loop guard
 
 // ---------- managed mode (D1) ----------
 let managed = null;
@@ -362,7 +367,7 @@ function rebuildTrayMenu() {
     { label: settings.paused ? '恢复动画' : '暂停动画', click: togglePause },
     { label: settings.clickThrough ? '关闭点击穿透' : '开启点击穿透', click: toggleClickThrough },
     { label: settings.gazeEnabled ? '关闭注视线' : '开启注视线', click: toggleGaze },
-    { label: '状态来源：DSH 联动', type: 'checkbox', checked: settings.stateSource === 'dsh',
+    { label: dshPoller && dshPoller.degraded ? '状态来源：DSH 联动（重连中）' : '状态来源：DSH 联动', type: 'checkbox', checked: settings.stateSource === 'dsh',
       click: () => { settings.stateSource = settings.stateSource === 'dsh' ? 'manual' : 'dsh'; setDshPolling(settings.stateSource === 'dsh'); persistSettings(); rebuildTrayMenu(); } },
     { type: 'separator' },
     { label: '动作', submenu: [
@@ -410,11 +415,12 @@ function setScale(s) {
 
 // ---------- scheduler ----------
 function startTimers() {
-  setDshPolling(settings.stateSource === 'dsh');
+  setDshPolling(settings.stateSource === 'dsh'); // G02-F01/F02: poller chain
   tickTimer = setInterval(() => {
-    if (!machine || !win || win.isDestroyed()) return;
-    const f = machine.tick();
-    const r = machine.currentRect();
+    if (!controller || !win || win.isDestroyed()) return;
+    const f = controller.tick(); // G02-F03: advances machine + syncs transient desire
+    if (!f) return;
+    const r = f.rect;            // G02-F03: rect computed from the SAME frame
     const key = `${r.x},${r.y},${f.flip},${f.row},${f.col}`;
     if (key !== lastFrameKey) {
       const now = Date.now();
@@ -452,12 +458,12 @@ function startTimers() {
   }, GAZE_POLL_MS);
 }
 
-// ---------- DSH state polling (GOAL-01 M3-T3 + GOAL-02 F03) ----------
+// ---------- DSH state polling (GOAL-03 M1: G02-F01/F02 via dshpoll) ----------
 const DEFAULT_STATE_URL = 'http://127.0.0.1:3080/dsh-desktop-pet/state';
 const DSH_POLL_MS = 5000;
-const DSH_RECONNECT_MS = 30000; // bounded slow reconnect after communication failure
+const DSH_RECONNECT_MS = 30000;
 
-/** Resolve the configured state URL. Security default: loopback-only http (F03/F05). */
+/** Resolve the configured state URL. Security default: loopback-only http. */
 function configuredStateUrl() {
   const raw = typeof settings.stateUrl === 'string' && settings.stateUrl.length > 0 ? settings.stateUrl : DEFAULT_STATE_URL;
   try {
@@ -475,81 +481,56 @@ function configuredStateUrl() {
   }
 }
 
-let dshDegraded = false;   // communication fault: pet runs independently, slow auto-reconnect
-let dshPollInFlight = false; // concurrency guard: one poll at a time (F03)
+/** no-redirect fetch: a loopback endpoint must not bounce us off-host (F04). */
+async function loopbackFetch(url, init = {}) {
+  return globalThis.fetch(url, { ...init, redirect: 'error' });
+}
 
-/** Start/stop polling according to USER intent (settings.stateSource). Fault degradation
- *  does NOT flip user intent — reconnect keeps trying until DSH is back (F03). */
+/** Start/stop polling per USER intent. Fault degradation never flips intent (F03/G02-F02). */
 function setDshPolling(enabled) {
-  if (enabled && !dshClient) {
+  if (enabled && !dshPoller) {
     const url = configuredStateUrl();
     if (!url) {
       log.write('dsh-polling-blocked', { reason: 'url-not-allowed' });
       settings.stateSource = 'manual';
       return;
     }
-    // verify mode compresses the cycle (300 ms) so degradation/reconnect is demonstrable in seconds
-    const pollMs = process.env.DSH_PET_VERIFY === '1' ? 300 : DSH_POLL_MS;
-    const reconnectMs = process.env.DSH_PET_VERIFY === '1' ? 600 : DSH_RECONNECT_MS;
-    dshClient = {
-      impl: createDshStateClient({
-        url,
-        fetchFn: (...args) => globalThis.fetch(...args), // Electron 45 main has global fetch
-        intervalMs: pollMs,
-      }),
-      pollMs,
-      reconnectMs,
+    // verify mode compresses cycles so degrade/reconnect/recovery is demonstrable in seconds
+    const verify = process.env.DSH_PET_VERIFY === '1';
+    dshPoller = createDshPoller({
       url,
-    };
-    dshDegraded = false;
-    dshPollInFlight = false;
-    clearTimeout(dshTimer);
-    dshTimer = setTimeout(() => { dshTick(); }, pollMs); // recursive schedule: never overlapping polls
-    log.write('dsh-polling-on', { url, intervalMs: pollMs, reconnectMs });
-  } else if (!enabled && dshClient) {
-    clearTimeout(dshTimer);
-    dshTimer = null;
-    dshClient = null;
-    dshDegraded = false;
-    dshPollInFlight = false;
-    log.write('dsh-polling-off', { reason: 'user-disabled' });
-  }
-}
-
-async function dshTick() {
-  if (!dshClient || !controller) return;
-  if (dshPollInFlight) return; // never stack requests (F03)
-  dshPollInFlight = true;
-  let result = null;
-  try {
-    result = await dshClient.impl.pollOnce();
-  } catch {
-    result = { ok: false };
-  } finally {
-    dshPollInFlight = false;
-  }
-
-  if (result && result.ok && result.changed && result.snapshot) {
-    if (dshDegraded) {
-      dshDegraded = false;
-      log.write('dsh-reconnected', { url: dshClient.url }); // DSH is back: linkage resumes (F03)
-      rebuildTrayMenu();
-    }
-    applyDshState(result.snapshot);
-  } else if (dshClient.impl.degraded) {
-    if (!dshDegraded) {
-      dshDegraded = true;
-      dshDegradeObserved = true;
-      log.write('dsh-degraded', { failures: dshClient.impl.failures, mode: 'independent-keep-running' });
-      rebuildTrayMenu();
-    }
-    // Fault: keep the pet running with its current animation; do NOT write stale
-    // states, do NOT flip the user's linkage setting. Slow bounded reconnect only.
-  }
-
-  if (dshClient) {
-    const delay = dshDegraded ? dshClient.reconnectMs : dshClient.pollMs;
-    dshTimer = setTimeout(() => { dshTick(); }, delay);
+      fetchFn: loopbackFetch,
+      intervalMs: verify ? 300 : DSH_POLL_MS,
+      reconnectMs: verify ? 600 : DSH_RECONNECT_MS,
+      maxReconnectFailures: verify ? 20 : 12,
+      safeStateAfterMs: verify ? 5000 : 300000,
+      applyState: (snapshot) => applyDshState(snapshot),
+      applySafeState: () => {
+        // F02: after a long outage, stop showing a possibly-stale WORKING
+        controller?.applyDshState({ state: 'IDLE' });
+        log.write('dsh-safe-state-applied', {});
+      },
+      onDegrade: () => {
+        dshDegradeObserved = true;
+        rebuildTrayMenu();
+      },
+      onReconnect: () => {
+        log.write('dsh-reconnected', {});
+        rebuildTrayMenu();
+      },
+      onGiveUp: () => {
+        // F02: endless dead linkage is pointless — flip to manual, user can re-enable
+        settings.stateSource = 'manual';
+        persistSettings();
+        rebuildTrayMenu();
+        log.write('dsh-give-up', { mode: 'manual-restored' });
+      },
+      log,
+    });
+    dshPoller.start();
+  } else if (!enabled && dshPoller) {
+    dshPoller.stop('user-disabled');
+    dshPoller = null;
   }
 }
 
@@ -579,10 +560,12 @@ ipcMain.on('pet:ready', () => {
     win.webContents.send('pet:config', configForRenderer());
   }
 });
-ipcMain.on('pet:drag-start', (_e, { cursorX, cursorY }) => {
+ipcMain.on('pet:drag-start', (_e, payload) => {
+  // F04: renderer-originated IPC — validate shape, ignore anything unexpected
+  if (!payload || typeof payload !== 'object') return;
   const [wx, wy] = win.getPosition();
   const p = screen.getCursorScreenPoint();
-  dragSession = { cursorX: p.x, cursorY: p.y, winX: wx, winY: wy };
+  dragSession = { cursorX: p.x, cursorY: p.y, winX: wx, winY: wy }; // cursor taken from the OS, not the payload
 });
 ipcMain.on('pet:drag-end', () => {
   if (dragSession && win) {
@@ -596,12 +579,17 @@ ipcMain.on('pet:click', () => { controller?.applyLocalAction('waving'); });
 ipcMain.on('pet:dblclick', () => { controller?.applyLocalAction('jumping'); });
 // F05: broken/foreign atlas image -> drop the pack, fall back to another one
 ipcMain.on('pet:sprite-error', (_e, info) => {
-  log.write('sprite-load-failed', { packId: activePack?.packId, info });
-  const alternative = registry.find((p) => p.packId !== controller?.activePackId);
+  if (!info || typeof info !== 'object') return; // F04: payload validation
+  log.write('sprite-load-failed', { packId: activePack?.packId });
+  const current = controller?.activePackId;
+  failedFallbackPacks.add(current); // F04: remember broken packs — no infinite fallback hopping
+  const alternative = registry.find((p) => p.packId !== current && !failedFallbackPacks.has(p.packId));
   if (alternative && controller) {
     controller.setManualForm(alternative.packId);
     syncFromController(true);
     log.write('sprite-fallback', { packId: alternative.packId });
+  } else {
+    log.write('sprite-no-safe-fallback', { broken: [...failedFallbackPacks] }); // stay on current; never loop
   }
 });
 
@@ -625,7 +613,7 @@ function gracefulQuit() {
   quitRequested = true;
   clearTimeout(quitTimer);
   quitTimer = setTimeout(() => app.exit(0), 3000); // D1: ≤3s self-exit guard
-  try { clearInterval(tickTimer); clearInterval(gazeTimer); if (dshTimer) clearTimeout(dshTimer); } catch {}
+  try { clearInterval(tickTimer); clearInterval(gazeTimer); dshPoller?.stop('quit'); } catch {}
   // F08: persist the latest settings (incl. current position) SYNCHRONOUSLY
   // before teardown so a quit never loses the last drag position.
   try {

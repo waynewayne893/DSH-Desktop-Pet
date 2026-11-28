@@ -102,10 +102,12 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
       if (!p) lastTick = clock(); // resume from fresh clock; no frame burst
     },
 
-    /** Advance and return the frame to draw: {row, col, flip, state, gaze:boolean}
+    /** Advance and return the frame to draw: {row, col, flip, state, gaze, rect}
      *  Draw-then-advance: the frame computed from the current position is returned;
      *  the clock/position advance afterwards for the next tick. Guarantees frame 0 is
-     *  drawn and the first frame of each repeat-play is not skipped. */
+     *  drawn and the first frame of each repeat-play is not skipped.
+     *  F03: rect is computed from the SAME frame snapshot the caller receives —
+     *  frame index and drawn pixel region can never desynchronize. */
     tick() {
       const now = clock();
       const dt = Math.max(0, now - lastTick);
@@ -114,6 +116,7 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
         return this.currentFrame();
       }
       const out = this.currentFrame();
+      out.rect = this.rectFor(out);
 
       if (transient) {
         const d = defs[transient.key];
@@ -130,6 +133,16 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
         else baseFrame = Math.min(baseFrame, d.frames - 1); // non-loop base parks on last frame
       }
       return out;
+    },
+
+    /** Pixel rect for a frame object produced by currentFrame()/tick() — the
+     *  guarded counterpart of frameRect (transparent padding never drawable). */
+    rectFor(frame) {
+      if (frame && layout.isValidFrame(frame.row, frame.col)) {
+        return layout.frameRect(frame.row, frame.col);
+      }
+      const fb = defFor('fallback');
+      return layout.frameRect(fb.row, 0);
     },
 
     currentFrame() {
