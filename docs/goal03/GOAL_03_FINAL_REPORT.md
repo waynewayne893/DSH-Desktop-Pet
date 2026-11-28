@@ -26,7 +26,8 @@
 
 - 仓库：waynewayne893/DSH-Desktop-Pet（Private）
 - 分支：`phase/goal-03-final-delivery`
-- **最终 Commit：`c22509698bfd7949cbc72847f72ea66a395327be`**（勘误提交；本地=远程核对一致）
+- **最终 Commit（权威值）**：`git ls-remote origin refs/heads/phase/goal-03-final-delivery` 的实时 HEAD——报告随最后一次文档提交入库，逐次核对记录见表内各行（每行 push 后均完成本地=远程 SHA 核对）。
+- 截至本报告文档提交的 HEAD：`a1d16fde9c05cc01cf2404415fa2b44de5fa3213`（此后若主控要求追加勘误，HEAD 相应前移，链完整性由 git 本身保证）。
 - 本地=远程：一致（push 后核对）
 
 ## C. 缺陷矩阵（详见 GOAL_03_FIX_MATRIX.md）
