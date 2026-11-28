@@ -99,9 +99,14 @@ export function createDshPoller({
         degraded = false;
         safeStateApplied = false;
         log.write?.('dsh-reconnected', { url, changed: result.changed === true }); // F02: recovery ≠ state change
+        // closeout T2: after recovery, re-sync the ACTUAL current state even if
+        // unchanged — a safe-state fallback may have reverted the animation while
+        // the host (still) reports WORKING.
+        if (result.snapshot) applyState(result.snapshot);
         onReconnect(result);
+      } else if (result.changed && result.snapshot) {
+        applyState(result.snapshot);
       }
-      if (result.changed && result.snapshot) applyState(result.snapshot);
     } else {
       consecutiveFailures += 1;
       if (!degraded && boundClient.degraded) {

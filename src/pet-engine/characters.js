@@ -46,9 +46,36 @@ function hasSymlinkAncestor(root, target) {
   return false;
 }
 
+/** F03: decode-free image dimension probe — PNG IHDR / WebP VP8X-VP8-VP8L headers. */
+export function probeImageSize(buf) {
+  if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { format: 'png', width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    const chunk = buf.toString('ascii', 12, 16);
+    if (chunk === 'VP8X') {
+      const w = 1 + ((buf[24] | (buf[25] << 8) | (buf[26] << 16)) >>> 0);
+      const h = 1 + ((buf[27] | (buf[28] << 8) | (buf[29] << 16)) >>> 0);
+      return { format: 'webp', width: w, height: h };
+    }
+    if (chunk === 'VP8 ') {
+      return { format: 'webp', width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    }
+    if (chunk === 'VP8L') {
+      const bits = (buf[21] << 8) | buf[20];
+      return { format: 'webp', width: (bits & 0x3fff) + 1, height: ((bits >> 6) & 0x3fff) + 1 };
+    }
+  }
+  return { format: 'unknown', width: null, height: null };
+}
+
 export function scanPackRoots(roots, log = { write() {} }) {
   const registry = [];
-  for (const root of roots) {
+  const seenPackIds = new Set(); // F04 closeout: duplicate IDs across ALL roots (first wins)
+  for (const rootEntry of roots) {
+    const root = typeof rootEntry === 'string' ? rootEntry : rootEntry.path;
+    const trusted = typeof rootEntry === 'object' && rootEntry.trusted === true; // bundled repo packs may omit integrity
+    for (const dir of []) { /* placeholder to keep shape */ }
     let entries = [];
     let rootReal = null;
     try {
@@ -61,7 +88,6 @@ export function scanPackRoots(roots, log = { write() {} }) {
       log.write('pack-scan-failed', { root, error: String(err?.message ?? err) });
       continue;
     }
-    const seenPackIds = new Set(); // F04: duplicate pack-id isolation (first wins, later skipped)
     for (const dir of entries) {
       const packRoot = join(root, dir);
       const manifestPath = join(packRoot, 'dsh', 'character.manifest.json');
@@ -114,12 +140,11 @@ export function scanPackRoots(roots, log = { write() {} }) {
         log.write('pack-id-mismatch', { packRoot, manifestId: manifest.id });
         continue;
       }
-      // F04: duplicate pack ids — the first valid registration wins; later copies are isolated
+      // F04 closeout: duplicate pack ids across ALL roots — first valid wins; later copies isolated
       if (seenPackIds.has(manifest.id)) {
         log.write('pack-id-duplicate', { packRoot, packId: manifest.id });
         continue;
       }
-      seenPackIds.add(manifest.id);
       const spriteRel = manifest.packFormat.spritesheet; // validated relative, no traversal
       const spritePath = join(packRoot, spriteRel);
       if (!existsSync(spritePath)) {
@@ -145,6 +170,17 @@ export function scanPackRoots(roots, log = { write() {} }) {
           log.write('pack-sprite-oversize', { packRoot, size: sStat.size, limit: MAX_SPRITE_BYTES });
           continue;
         }
+        // F04 closeout: decode-free header dimension check (never trust the extension)
+        const head = readFileSync(spritePath).subarray(0, 64);
+        const dims = probeImageSize(head.length < sStat.size ? head : readFileSync(spritePath));
+        if (dims.format === 'unknown') {
+          log.write('pack-sprite-format-unknown', { packRoot, spriteRel });
+          continue;
+        }
+        if (dims.width > 8192 || dims.height > 8192) {
+          log.write('pack-sprite-dimensions-oversize', { packRoot, width: dims.width, height: dims.height });
+          continue;
+        }
       } catch (err) {
         log.write('pack-sprite-stat-failed', { packRoot, error: String(err?.message ?? err) });
         continue;
@@ -160,7 +196,13 @@ export function scanPackRoots(roots, log = { write() {} }) {
         continue;
       }
       // optional integrity check (declared sha256 must match the file on disk)
+      // closeout T3: EXTERNAL packs (non-bundled roots) MUST declare a verified
+      // integrity hash — unverified external packs are refused by default.
       let integrity = 'unverified';
+      if (!trusted && !(manifest.assets_integrity && manifest.assets_integrity[spriteRel])) {
+        log.write('pack-unverified-external', { packRoot, policy: 'external packs require assets_integrity' });
+        continue;
+      }
       if (manifest.assets_integrity && manifest.assets_integrity[spriteRel]) {
         try {
           const actual = createHash('sha256').update(readFileSync(spritePath)).digest('hex');

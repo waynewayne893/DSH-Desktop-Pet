@@ -12,7 +12,7 @@
 | `v0.1.0-alpha.2` | GOAL-01 M2（P2–P3） | 独立渲染引擎 + Asuka 本地接入 | **完成**（2026-11-27；61/61 单测；三角色真机 GUI 证据；Electron 45.5.0 锁定） |
 | `v0.1.0-beta.1` | GOAL-01 M3（P4–P5） | DSH 状态联动 + 多角色平台 | **完成**（2026-11-27；插件 v0.2 事件适配器 ctx.on×5 注册成功；引擎降级演练 dshDegradeObserved=true；78/78 单测；事件到达验证待真机活动=P-B2） |
 | `v0.1.0-rc.1` | GOAL-01 M4（P6–P7） | 稳定性/安全/回归全绿 + RC 包 | **RC 构建完成**（sha256 a9acfa2c…；结项分级 PARTIAL；未打 tag、未发布——待主控验收）|
-| `v0.1.0-rc.2` | GOAL-03 最终收敛 | G02-F01—F06 修复 + 真实重连闭环 + final-candidate | **完成**（分支 phase/goal-03-final-delivery；123/123 测试；soak 运行中 UNVERIFIED-pending；未打 tag、未发布——待主控验收 + 用户批准部署）|
+| `v0.1.0-rc.2` | GOAL-03 最终收敛 | G02-F01—F06 修复 + 真实重连闭环 + final-candidate | **完成**（closeout 后冻结 0.1.0-rc.3：134/134 测试；soak rc.3 实例运行中 UNVERIFIED-pending；未打 tag、未发布——待主控验收 + 用户批准部署）|
 | `v0.1.0` | 发布 | 独立审查 + 主控验收后（本轮不授权发布） | 规划 |
 
 ## 2. 阶段交付必备字段（每阶段结项报告与提交说明必须包含）

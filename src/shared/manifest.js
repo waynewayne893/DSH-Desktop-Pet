@@ -70,8 +70,18 @@ export function validateManifest(m) {
       if (!KNOWN_STATE_KEYS.includes(key)) fail(`unknown states key: ${key}`);
     }
     const fb = st.fallback;
+    const rows = Array.isArray(atlas?.framesPerRow) ? atlas.framesPerRow.length : null;
     if (!fb || typeof fb.row !== 'number') fail('states.fallback.row required');
+    // closeout T3: state rows must reference EXISTING atlas rows (fallback included)
+    if (rows !== null && fb && Number.isInteger(fb.row) && fb.row >= rows) fail(`states.fallback.row ${fb.row} outside atlas (${rows} rows)`);
     if (st.gaze && !(Array.isArray(st.gaze.rows) && st.gaze.rows.length === 2)) fail('states.gaze.rows must be [rowA,rowB]');
+    if (st.gaze && Array.isArray(st.gaze.rows) && rows !== null && st.gaze.rows.some((r) => !Number.isInteger(r) || r < 0 || r >= rows)) {
+      fail('states.gaze.rows must reference existing atlas rows');
+    }
+    // 16 directions need >= 8 valid frames on each gaze row
+    if (st.gaze && Array.isArray(st.gaze.rows) && rows !== null && st.gaze.rows.some((r) => Number.isInteger(r) && atlas.framesPerRow[r] < 8)) {
+      fail('states.gaze.rows need >=8 frames per row for 16 directions');
+    }
     if (st.gaze && !(Number.isFinite(st.gaze.sectorDegrees) && st.gaze.sectorDegrees >= 1 && st.gaze.sectorDegrees <= 90)) {
       fail('states.gaze.sectorDegrees must be 1..90');
     }
@@ -79,6 +89,7 @@ export function validateManifest(m) {
       const s = st[key];
       if (!s || key === 'gaze') continue;
       if (typeof s.row !== 'number' || !Number.isInteger(s.row) || s.row < 0) fail(`states.${key}.row must be a non-negative integer`);
+      else if (rows !== null && s.row >= rows) fail(`states.${key}.row ${s.row} outside atlas (${rows} rows)`);
       if (s.repeat !== undefined && (!Number.isInteger(s.repeat) || s.repeat < 1 || s.repeat > 10)) fail(`states.${key}.repeat must be 1..10`);
     }
   }

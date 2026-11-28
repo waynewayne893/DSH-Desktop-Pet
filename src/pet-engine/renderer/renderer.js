@@ -39,9 +39,12 @@ function draw() {
   ctx.restore();
 }
 
+let spriteGeneration = 0; // closeout T3: async image-load race guard
 window.pet.onSprite(({ url, width, height }) => {
+  const gen = ++spriteGeneration;
   const img = new Image();
   img.onload = () => {
+    if (gen !== spriteGeneration) return; // a newer sprite request superseded this one
     // F05: decoded-size sanity — wrong or absurd atlas images degrade, never render
     const maxDim = 8192;
     const expectedOk = width && height
@@ -55,7 +58,11 @@ window.pet.onSprite(({ url, width, height }) => {
     spriteImg = img;
     draw();
   };
-  img.onerror = () => { spriteImg = null; window.pet.spriteError({ reason: 'decode-failed' }); };
+  img.onerror = () => {
+    if (gen !== spriteGeneration) return; // stale load — never report
+    spriteImg = null;
+    window.pet.spriteError({ reason: 'decode-failed' });
+  };
   img.src = url;
 });
 

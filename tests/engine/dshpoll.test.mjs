@@ -94,9 +94,9 @@ test('F02: reconnect with IDENTICAL state clears degraded (changed=false does no
   await p.tick();
   await p.tick(); // third failure -> degraded fires
   assert.equal(events.includes('degrade'), true);
-  await p.tick(); // success, SAME state (no confirmed snapshot yet -> changed=false)
+  await p.tick(); // success, SAME state -> recovery fires AND state is re-synced
   assert.equal(events.includes('reconnect'), true, 'identical-state recovery must clear degraded');
-  assert.equal(applied.length, 0); // recovery ≠ animation change
+  assert.deepEqual(applied.map((x) => x.state), ['WORKING']); // closeout T2: recovery re-syncs the actual state
 });
 
 test('F02: reconnect with DIFFERENT state applies the new state after recovery', async () => {
@@ -124,8 +124,8 @@ test('F02: reconnect with DIFFERENT state applies the new state after recovery',
   await p.tick(); // degraded
   await p.tick(); // recovery: IDLE (hysteresis count 1 -> changed=false, reconnect still fires)
   assert.equal(events.includes('reconnect'), true);
-  await p.tick(); // second IDLE poll -> hysteresis confirms -> applied
-  assert.deepEqual(applied, ['IDLE']);
+  await p.tick(); // second IDLE poll -> hysteresis confirms -> applied again
+  assert.deepEqual(applied, ['IDLE', 'IDLE']); // recovery re-sync + confirmed change
 });
 
 test('F02: safe-state fallback after prolonged degradation (no stale WORKING forever)', async () => {
@@ -208,4 +208,73 @@ test('F01: quit during in-flight request — no writes and no crash', async () =
   p.stop('quit'); // gracefulQuit path
   await assert.doesNotReject(inflight);
   assert.equal(applied.length, 0);
+});
+
+// ---------- GOAL-03 CLOSEOUT T2 regressions ----------
+
+test('T2: after give-up the user can re-enable linkage (fresh chain works)', async () => {
+  let i = 0;
+  const events = [];
+  const applied = [];
+  const pat = { seq: ['down', 'down', 'down', 'down', 'down'] }; // cap = 5 downs -> give-up
+  const p = createDshPoller({
+    url: 'x',
+    fetchFn: async () => {
+      const item = pat.seq[i++];
+      if (item === undefined || item === 'down') throw new Error('down');
+      return okResponse(item.split(':')[1]);
+    },
+    clock: advancingClock(),
+    maxReconnectFailures: 5,
+    onGiveUp: () => {
+      events.push('give-up');
+      pat.seq = ['ok:IDLE', 'ok:IDLE', 'ok:IDLE']; // DSH healthy again
+      i = 0;
+    },
+    applyState: (s) => applied.push(s.state),
+    scheduleFn: () => 0,
+    cancelFn: () => {},
+  });
+  p.start();
+  for (let k = 0; k < 5; k++) await p.tick(); // 5 consecutive failures -> give up
+  assert.equal(p.running, false);
+  assert.equal(events.includes('give-up'), true);
+  // user re-enables: a NEW chain must start and poll successfully
+  p.start();
+  assert.equal(p.running, true);
+  await p.tick(); // hysteresis count 1
+  await p.tick(); // confirm IDLE
+  assert.deepEqual(applied, ['IDLE']);
+});
+
+test('T2: recovery re-applies the confirmed state even when unchanged (safe-state resync)', async () => {
+  // safe-state had reverted the pet to idle; DSH still reports WORKING.
+  // Recovery must re-apply WORKING even if the client sees it as "no change"
+  // relative to its own last confirmed snapshot... the client reset happens on
+  // a fresh chain; on a live chain the snapshot may equal the last confirmed
+  // one — the poller must still forward it on recovery.
+  let i = 0;
+  const applied = [];
+  const events = [];
+  const WORKING = SNAP('WORKING');
+  const p = createDshPoller({
+    url: 'x',
+    fetchFn: async () => {
+      i += 1;
+      if (i <= 3) throw new Error('down');       // degrade (client maxFailures 3)
+      if (i <= 5) return { ok: true, json: async () => WORKING }; // recover, same state (changed=false on 2nd)
+      return { ok: true, json: async () => WORKING };
+    },
+    clock: advancingClock(),
+    applyState: (s) => applied.push(s.state),
+    onDegrade: () => events.push('degrade'),
+    onReconnect: () => events.push('reconnect'),
+    scheduleFn: () => 0,
+    cancelFn: () => {},
+  });
+  p.start();
+  await p.tick(); await p.tick(); await p.tick(); // degrade
+  await p.tick(); // recovery: first ok — client has no confirmed snapshot -> hysteresis 1, applyState called via recovery path
+  assert.equal(events.includes('reconnect'), true);
+  assert.deepEqual(applied, ['WORKING'], 'recovery must forward the confirmed state even when changed=false');
 });

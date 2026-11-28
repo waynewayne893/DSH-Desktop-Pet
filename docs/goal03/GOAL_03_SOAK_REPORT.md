@@ -7,9 +7,9 @@ PASS = 运行 ≥8h ∧ 引擎日志 0 uncaught-exception ∧ RSS 增长 ≤100M
 
 ## 当前状态
 
-- **实例运行中（detached，脱离会话存活）**：启动 `2026-11-28T06:14:03Z`，目标 8h（至 ~14:14Z）。
-- 启动方式：`node scripts/soak-test.mjs --hours 8 --out=artifacts/goal03/soak8h`
-- 引擎日志：`%APPDATA%\dsh-desktop-pet\logs\engine-2026-11-28T06-14-03-*.jsonl`
+- **rc.2 实例（06:14:03Z 启动）已按 T5 版本冻结规则停止**：closeout T1–T3 修改了运行时代码，其采样证据归属 rc.2，不作为 rc.3 的通过证据（运行约 40 分钟，期间 RSS 平稳、0 异常——仅作参考）。
+- **rc.3 新 8h soak 已启动**（detached，`node scripts/soak-test.mjs --hours 8 --out=artifacts/goal03/soak8h`）。
+- 判定：完成后 `node scripts/soak-test.mjs --check`（阈值不变：8h/0 崩溃/RSS 增长≤100MB/峰值≤500MB）。
 
 ## 判定方法（运行完成后由用户/验收方执行）
 

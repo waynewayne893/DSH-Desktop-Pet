@@ -117,7 +117,7 @@ export function createDshStateClient({
       pending = null;
       return { polled: true, ok: true, changed: true, from: prev, snapshot: lastSnapshot };
     }
-    return { polled: true, ok: true, changed: false, confirming: pending.count };
+    return { polled: true, ok: true, changed: false, confirming: pending.count, snapshot: pending.snapshot };
   }
 
   return {

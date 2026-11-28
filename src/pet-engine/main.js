@@ -108,7 +108,12 @@ function boot() {
     });
   }
 
-  registry = scanPackRoots([join(ROOT, 'characters'), join(app.getPath('userData'), 'characters'), join(ROOT, 'assets', 'characters')], log);
+  // closeout T3: bundled repo packs are trusted; user/imported packs must carry verified integrity
+  registry = scanPackRoots([
+    { path: join(ROOT, 'characters'), trusted: true },
+    { path: join(app.getPath('userData'), 'characters'), trusted: false },
+    { path: join(ROOT, 'assets', 'characters'), trusted: false },
+  ], log);
   log.write('registry', { packs: registry.map((p) => ({ id: p.packId, integrity: p.integrity })) });
 
   createWindow();
@@ -563,8 +568,10 @@ function setDshPolling(enabled) {
       safeStateAfterMs: Number(process.env.DSH_PET_SAFE_STATE_MS) > 0 ? Number(process.env.DSH_PET_SAFE_STATE_MS) : (verify ? 5000 : 300000),
       applyState: (snapshot) => applyDshState(snapshot),
       applySafeState: () => {
-        // F02: after a long outage, stop showing a possibly-stale WORKING
-        controller?.applyDshState({ state: 'IDLE' });
+        // closeout T2: safe idle must go through the SAME apply path as real
+        // states so machine/activePack/renderer all stay in sync (incl. any
+        // working->idle costume edge).
+        applyDshState({ state: 'IDLE', source: 'UNAVAILABLE', note: 'safe-state after prolonged outage' });
         log.write('dsh-safe-state-applied', {});
       },
       onDegrade: () => {
@@ -576,7 +583,9 @@ function setDshPolling(enabled) {
         rebuildTrayMenu();
       },
       onGiveUp: () => {
-        // F02: endless dead linkage is pointless — flip to manual, user can re-enable
+        // F02 + closeout T2: give-up STOPS the chain — release the poller object
+        // so a later user re-enable (setDshPolling(true)) actually starts a new one.
+        dshPoller = null;
         settings.stateSource = 'manual';
         persistSettings();
         rebuildTrayMenu();
@@ -611,20 +620,32 @@ function degradeToManual() {
 }
 
 // ---------- IPC ----------
-ipcMain.on('pet:ready', () => {
+// F04 closeout: only our own sandboxed renderer may drive these channels.
+function trustedIpcSender(event) {
+  try {
+    const url = event.senderFrame?.url ?? '';
+    return url.startsWith('file:') && url.includes('/src/pet-engine/renderer/index.html');
+  } catch {
+    return false;
+  }
+}
+ipcMain.on('pet:ready', (event) => {
+  if (!trustedIpcSender(event)) return;
   if (activePack) {
     win.webContents.send('pet:sprite', { url: pathToFileURL(activePack.spritePath).href, width: activePack.atlasWidth, height: activePack.atlasHeight });
     win.webContents.send('pet:config', configForRenderer());
   }
 });
-ipcMain.on('pet:drag-start', (_e, payload) => {
+ipcMain.on('pet:drag-start', (event, payload) => {
+  if (!trustedIpcSender(event)) return;
   // F04: renderer-originated IPC — validate shape, ignore anything unexpected
   if (!payload || typeof payload !== 'object') return;
   const [wx, wy] = win.getPosition();
   const p = screen.getCursorScreenPoint();
   dragSession = { cursorX: p.x, cursorY: p.y, winX: wx, winY: wy }; // cursor taken from the OS, not the payload
 });
-ipcMain.on('pet:drag-end', () => {
+ipcMain.on('pet:drag-end', (event) => {
+  if (!trustedIpcSender(event)) return;
   if (dragSession && win) {
     const [x, y] = win.getPosition();
     settings.position = { x, y };
@@ -632,10 +653,11 @@ ipcMain.on('pet:drag-end', () => {
   }
   dragSession = null;
 });
-ipcMain.on('pet:click', () => { controller?.applyLocalAction('waving'); });
-ipcMain.on('pet:dblclick', () => { controller?.applyLocalAction('jumping'); });
+ipcMain.on('pet:click', (event) => { if (!trustedIpcSender(event)) return; controller?.applyLocalAction('waving'); });
+ipcMain.on('pet:dblclick', (event) => { if (!trustedIpcSender(event)) return; controller?.applyLocalAction('jumping'); });
 // F05: broken/foreign atlas image -> drop the pack, fall back to another one
-ipcMain.on('pet:sprite-error', (_e, info) => {
+ipcMain.on('pet:sprite-error', (event, info) => {
+  if (!trustedIpcSender(event)) return;
   if (!info || typeof info !== 'object') return; // F04: payload validation
   log.write('sprite-load-failed', { packId: activePack?.packId });
   const current = controller?.activePackId;

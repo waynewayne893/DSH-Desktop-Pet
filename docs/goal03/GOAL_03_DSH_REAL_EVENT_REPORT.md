@@ -26,3 +26,17 @@ agents.test 9 用例：A工作B空闲→WORKING；双工作→WORKING；A结束B
 
 - 插件启用时已存在的活动 Agent：agent/created 只对启动后创建的 agent 到达；已有 agent 的初始状态无快照查询接口（STATIC 未见）→ 首个 agent/status 转换前状态为 UNAVAILABLE。不伪造初始快照。
 - 真实事件到达需要一次真实 agent 活动：输出最小操作说明（部署计划 §健康检查），由用户批准/亲自触发。
+
+
+## 最简用户操作流程（真实 Agent 事件到达验收——需您亲自触发，模型调用由您授权）
+
+1. `dsh plugin --profile pet-lab add "<abs>eleasesinal-candidatepp\plugin\local-dsh-desktop-pet-0.1.0-rc.3.tgz"`
+2. pet-lab `cordis.patch.yml` 行 enabled:true → `dsh --profile pet-lab --no-open`
+3. 启动桌宠引擎（托盘勾选"状态来源：DSH 联动"）
+4. 打开 `http://127.0.0.1:3080`（pet-lab Web UI）→ 新建会话 → 发送一条真实任务（产生 agent/created + agent/status running）
+5. 核对（任务运行中）：`curl http://127.0.0.1:3080/dsh-desktop-pet/state` → state:WORKING source:REAL；桌宠动画切工作行 + 战斗服
+6. 任务结束后：state 回 IDLE；桌宠回校服
+7. 事件原始记录：`%TEMP%\dsh-desktop-pet\plugin.log.jsonl`（agent-event 到达与聚合 note）
+
+## 证据升级规则
+以上全部核对通过 = P-B2 解除 = DoD #7/#8 升 REAL-HOST；仅部分通过则记录实际到达的事件集，未到达的保持 PARTIAL。
