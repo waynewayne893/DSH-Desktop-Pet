@@ -112,11 +112,11 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
       const now = clock();
       const dt = Math.max(0, now - lastTick);
       lastTick = now;
-      if (paused) {
-        return this.currentFrame();
-      }
       const out = this.currentFrame();
-      out.rect = this.rectFor(out);
+      out.rect = this.rectFor(out); // attached in BOTH paths — paused frames draw too
+      if (paused) {
+        return out;
+      }
 
       if (transient) {
         const d = defs[transient.key];

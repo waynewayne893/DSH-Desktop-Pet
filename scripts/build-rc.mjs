@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const RC = 'dsh-desktop-pet-0.1.0-rc.1';
+const RC = 'dsh-desktop-pet-0.1.0-rc.2';
 const OUT = join(ROOT, 'releases', RC);
 
 // RC content whitelist — explicit, no globs that could pull local-only material
@@ -106,6 +106,9 @@ writeFileSync(join(OUT, 'import-asuka.cmd'), [
   'node scripts\\import-asuka-local.mjs "%~1"',
   'exit /b %errorlevel%',
   '', '',].join('\r\n'));
+
+// hardened Windows launchers (GOAL-03 F06) generated straight into the RC tree
+execFileSync('node', [join(ROOT, 'scripts', 'win-launchers.js'), OUT], { cwd: ROOT });
 
 // SHA256 manifest over every RC file (Node-native walk: avoids cmd encoding issues)
 const hashes = [];

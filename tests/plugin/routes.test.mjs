@@ -52,7 +52,7 @@ test('health dispatch returns minimal fields only', async () => {
   const health = await getJson(mount, '/health');
   assert.equal(health.ok, true);
   assert.equal(health.name, '@local/dsh-desktop-pet');
-  assert.equal(health.version, '0.2.0-alpha.2');
+  assert.equal(health.version, '0.1.0-rc.2');
   assert.deepEqual(
     Object.keys(health).sort(),
     ['name', 'ok', 'pid', 'stateSource', 'uptimeSec', 'version'],

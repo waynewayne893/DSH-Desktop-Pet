@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-pet",
-  "version": "0.2.0-alpha.2",
+  "version": "0.1.0-rc.2",
   "private": true,
   "type": "module",
   "description": "DSH Desktop Pet — independent pet engine + DSH Cordis adapter plugin + character pack system",

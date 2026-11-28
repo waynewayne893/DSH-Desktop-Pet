@@ -116,6 +116,7 @@ function boot() {
   initController();
   startTimers();
   runVerifyHookIfRequested();
+  runFuncHookIfRequested();
   runPerfHookIfRequested();
 }
 
@@ -129,6 +130,7 @@ function runPerfHookIfRequested() {
   const samples = [];
   const t0 = Date.now();
   perfFrameGaps = [];
+  const startedAtIso = new Date().toISOString();
   const iv = setInterval(() => {
     const mem = process.memoryUsage();
     samples.push({
@@ -137,6 +139,10 @@ function runPerfHookIfRequested() {
       heapUsedMB: +(mem.heapUsed / 1048576).toFixed(1),
       procs: app.getAppMetrics().map((m) => ({ type: m.type, cpuPct: +(m.cpu?.percentCPUUsage ?? 0).toFixed(2), memMB: +(m.memory?.workingSetSize / 1024).toFixed(1) })),
     });
+    // M5 soak: incremental persistence — a crash/quit mid-run never loses samples
+    writeFileSync(join(outDir, 'perf-result.json'), JSON.stringify({
+      startedAt: startedAtIso, durationTargetMs: durationMs, samplesSoFar: samples.length, samples,
+    }, null, 2));
   }, 5000);
   setTimeout(() => {
     clearInterval(iv);
@@ -147,6 +153,8 @@ function runPerfHookIfRequested() {
     const sorted = [...frameGaps].sort((a, b) => a - b);
     const p95 = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : null;
     const result = {
+      startedAt: startedAtIso,
+      finishedAt: new Date().toISOString(),
       durationMs: Date.now() - t0,
       samples,
       summary: {
@@ -162,6 +170,52 @@ function runPerfHookIfRequested() {
     console.log('[perf] ' + JSON.stringify(result.summary));
     gracefulQuit();
   }, durationMs);
+}
+
+// Functional-chain hook (DSH_PET_FUNC=1, GOAL-03 M2): exercises the full user
+// path on a real window — pause/resume, click-through toggle, show/hide, scale,
+// local actions, gaze — capturing PNG evidence at each step, then quits.
+function runFuncHookIfRequested() {
+  if (process.env.DSH_PET_FUNC !== '1') return;
+  const outDir = process.env.DSH_PET_FUNC_DIR || join(ROOT, 'artifacts', 'func');
+  mkdirSync(outDir, { recursive: true });
+  const steps = [];
+  const grab = async (label) => {
+    if (!win || win.isDestroyed()) return;
+    try {
+      const img = await win.webContents.capturePage();
+      writeFileSync(join(outDir, `func-${label}.png`), img.toPNG());
+      steps.push({ label, ok: true });
+    } catch (err) {
+      steps.push({ label, ok: false, error: String(err?.message ?? err) });
+    }
+  };
+  const doStep = (label, fn) => {
+    try { fn(); steps.push({ label, ok: true, action: true }); }
+    catch (err) { steps.push({ label, ok: false, error: String(err?.message ?? err) }); }
+  };
+  setTimeout(() => grab('01-idle'), 3000);
+  setTimeout(() => doStep('02-pause', () => { controller.setPaused(true); settings.paused = true; }), 3500);
+  setTimeout(() => grab('03-paused'), 4000);
+  setTimeout(() => doStep('04-resume', () => { controller.setPaused(false); settings.paused = false; }), 4500);
+  setTimeout(() => doStep('05-wave', () => controller.applyLocalAction('waving')), 5000);
+  setTimeout(() => grab('06-wave-frame'), 5500);
+  setTimeout(() => doStep('07-clickthrough-on', () => { settings.clickThrough = true; applyClickThrough(); }), 6000);
+  setTimeout(() => grab('08-clickthrough'), 6500);
+  setTimeout(() => doStep('09-clickthrough-off-recover', () => { settings.clickThrough = false; applyClickThrough(); }), 7000);
+  setTimeout(() => doStep('10-hide', () => { win.hide(); }), 7500);
+  setTimeout(() => doStep('11-show', () => { win.show(); }), 8500);
+  setTimeout(() => doStep('12-scale', () => setScale(1.5)), 9000);
+  setTimeout(() => grab('13-scale-1-5'), 9800);
+  setTimeout(() => doStep('14-jump', () => controller.applyLocalAction('jumping')), 10200);
+  setTimeout(() => grab('15-jump-frame'), 10800);
+  setTimeout(() => doStep('16-scale-back', () => setScale(1.0)), 11200);
+  setTimeout(() => grab('17-final'), 12000);
+  setTimeout(() => {
+    log.write('func-hook-done', { steps });
+    console.log('[func] ' + JSON.stringify({ steps, pack: activePack?.packId }));
+    gracefulQuit();
+  }, 13000);
 }
 
 // Diagnostic hook (DSH_PET_VERIFY=1): captures real window frames for GUI
@@ -495,15 +549,18 @@ function setDshPolling(enabled) {
       settings.stateSource = 'manual';
       return;
     }
-    // verify mode compresses cycles so degrade/reconnect/recovery is demonstrable in seconds
+    // verify/diagnostic modes compress cycles so degrade/reconnect/recovery is
+    // demonstrable in seconds (env-gated; production values are the defaults)
     const verify = process.env.DSH_PET_VERIFY === '1';
+    const pollMs = Number(process.env.DSH_PET_POLL_MS) > 0 ? Number(process.env.DSH_PET_POLL_MS) : (verify ? 300 : DSH_POLL_MS);
+    const reconnectMs = Number(process.env.DSH_PET_RECONNECT_MS) > 0 ? Number(process.env.DSH_PET_RECONNECT_MS) : (verify ? 600 : DSH_RECONNECT_MS);
     dshPoller = createDshPoller({
       url,
       fetchFn: loopbackFetch,
-      intervalMs: verify ? 300 : DSH_POLL_MS,
-      reconnectMs: verify ? 600 : DSH_RECONNECT_MS,
-      maxReconnectFailures: verify ? 20 : 12,
-      safeStateAfterMs: verify ? 5000 : 300000,
+      intervalMs: pollMs,
+      reconnectMs,
+      maxReconnectFailures: Number(process.env.DSH_PET_MAX_RECONNECT_FAILURES) > 0 ? Number(process.env.DSH_PET_MAX_RECONNECT_FAILURES) : (verify ? 20 : 12),
+      safeStateAfterMs: Number(process.env.DSH_PET_SAFE_STATE_MS) > 0 ? Number(process.env.DSH_PET_SAFE_STATE_MS) : (verify ? 5000 : 300000),
       applyState: (snapshot) => applyDshState(snapshot),
       applySafeState: () => {
         // F02: after a long outage, stop showing a possibly-stale WORKING
