@@ -10,7 +10,9 @@
 | `bfd4f12` | GOAL-02 验收基线 |
 | `15bf961` | M1：G02-F01—F06 修复（123/123 测试） |
 | `0019773` | M2–M4：功能链验证 + 真实重连 drill + 版本冻结 rc.2 |
-| `9eb122c` | M6：版本治理 + docs/goal03 全套 + soak 脚本（**本轮最终 Commit**） |
+| `9eb122c` | M6：版本治理 + docs/goal03 全套 + soak 脚本 |
+| `678fc87` | 最终报告 |
+| `0d3860e`/`d04f6c1`(勘误) | soak 干扰根因（托盘误触，诊断日志定位）+ 报告链勘误；**HEAD 见下方最终 Commit 行** |
 
 相对 GOAL-02（bfd4f12）：**3 个提交**，净增约 +1600 行（20+10+21 文件变更）。每次 push 后 `git rev-parse HEAD` == `git ls-remote`。
 
@@ -24,7 +26,7 @@
 
 - 仓库：waynewayne893/DSH-Desktop-Pet（Private）
 - 分支：`phase/goal-03-final-delivery`
-- 最终 Commit：`9eb122cbf3fdeed06e0b462eb486417f35cce666`
+- 最终 Commit：见 push 后 HEAD 勘误行（本轮含报告自引，最终 SHA 以远程分支 HEAD 为准）
 - 本地=远程：一致（push 后核对）
 
 ## C. 缺陷矩阵（详见 GOAL_03_FIX_MATRIX.md）

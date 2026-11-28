@@ -41,7 +41,9 @@ if (process.argv.includes('--check')) {
   let uncaught = 'unknown';
   try {
     const { readdirSync } = await import('node:fs');
-    const soakLogs = readdirSync(logDir).filter((f) => f.startsWith('engine-') && f.includes(data.startedAt.slice(0, 10)));
+    // match THIS soak instance's own log file by its exact boot timestamp
+    const stamp = data.startedAt.slice(0, 19).replace(/[:]/g, '-'); // engine-2026-11-28T06-14-03-…
+    const soakLogs = readdirSync(logDir).filter((f) => f.startsWith('engine-') && stamp && data.startedAt && f.includes(stamp.slice(0, 16)));
     uncaught = soakLogs.length === 0 ? 'no-logs-found' : soakLogs.filter((f) => {
       try { return readFileSync(join(logDir, f), 'utf8').includes('uncaught-exception'); } catch { return false; }
     }).length;
