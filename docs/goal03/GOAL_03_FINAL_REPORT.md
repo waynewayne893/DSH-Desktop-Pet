@@ -18,7 +18,7 @@
 
 ## A. 工程结论
 
-- 产品版本：**0.1.0-rc.2**（产品+插件+引擎常量统一；协议 v1 不变）。
+- 产品版本：**0.1.0-rc.3**（closeout 冻结；协议 v1 不变）。
 - 完成：G02-F01—F06 全部修复并回归（FIX_MATRIX）；功能链 17 步 × 双形态 0 失败；**真实断线-重连闭环 PASS**（真实本地通信）；多 Agent 聚合 9 场景；干净副本 7 步构建闭环；final-candidate 交付；安全终审无阻断。
 - 未完成（如实）：8h soak（运行中，UNVERIFIED-pending）；真实 agent 事件到达（REAL-HOST，需用户批准的真实活动）；真实多屏（无硬件）。
 
@@ -26,7 +26,7 @@
 
 - 仓库：waynewayne893/DSH-Desktop-Pet（Private）
 - 分支：`phase/goal-03-final-delivery`
-- 最终 Commit：见 push 后 HEAD 勘误行（本轮含报告自引，最终 SHA 以远程分支 HEAD 为准）
+- **最终 Commit：`02f24e56fd1436dfd876b650a87353bd2d8b1bd0`**（closeout 收尾；本地=远程核对一致）
 - 本地=远程：一致（push 后核对）
 
 ## C. 缺陷矩阵（详见 GOAL_03_FIX_MATRIX.md）
