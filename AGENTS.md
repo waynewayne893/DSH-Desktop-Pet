@@ -6,6 +6,7 @@
 
 - 仓库所有者已明确授权：将 `phase/asuka-rei-dual-pack` 合并进 `main`、接入已发布的明日香 / 绫波丽皮肤、发布 GitHub 预发布（pre-release）、调整 LICENSE 与仓库可见性（公开）。下文 §1 的 GOAL-01 分支模式与 §2 第 4 条中“merge main / 创建正式 Tag / 公开发布”的禁止项**仅对历史阶段有效，已被本授权取代**；其余红线（禁止 force push / reset --hard / clean、凭据、受控暂存等）继续有效。
 - 当前开发主线：`main`。`phase/*` 分支保留为历史记录，不删除。
+- t42u 追加：本仓库作为 DSH 插件交付；插件可 spawn **包内**引擎（固定路径，禁止配置覆盖可执行文件）。详见 `docs/goal03/GOAL_03_DECISION_LOG.md` D5。
 
 ## 1. 历史模式（GOAL-01，2026-11-27 起；已被 §0 取代）
 

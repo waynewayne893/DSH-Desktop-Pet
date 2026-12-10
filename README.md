@@ -4,11 +4,11 @@
 
 **An independent Electron desktop-pet engine, a DSH (DeepSeek Harness) Cordis adapter plugin and a config-driven character-pack system — now bundling all six released Asuka and Rei skins.**
 
-为 DSH（DeepSeek Harness）桌面应用开发的桌宠工程：**独立桌宠渲染引擎**（不依赖 DSH 也可运行）+ **DSH Cordis 适配插件** + **角色资源包系统**。自 `0.2.0-rc.3` 起内置系列中已发布的六套明日香 / 绫波丽皮肤。
+为 DSH（DeepSeek Harness）桌面应用开发的桌宠工程：**独立桌宠渲染引擎**（不依赖 DSH 也可运行）+ **DSH Cordis 适配插件** + **角色资源包系统**。自 `0.2.0-rc.4` 起内置系列中已发布的六套明日香 / 绫波丽皮肤。
 
-> **Project status / 项目状态（2026-12-10）：** **`0.2.0-rc.3` 预发布（pre-release）**，见 [Release `v0.2.0-rc.3`](https://github.com/waynewayne893/DSH-Desktop-Pet/releases/tag/v0.2.0-rc.3)。源码已全部合并进 `main`；`npm test` 178/178 通过；六套皮肤在 Linux Xvfb 下用真实 Electron 窗口跑通功能链（各 17/17 步）。**仍未验证**：真实 DSH 事件到达、8 小时稳定性测试（soak）、Windows 实机上的内置皮肤显示。这是候选版，不是正式版。
+> **Project status / 项目状态（2026-12-10）：** **`0.2.0-rc.4` 预发布（pre-release）**，见 [Release `v0.2.0-rc.4`](https://github.com/waynewayne893/DSH-Desktop-Pet/releases/tag/v0.2.0-rc.4)。现可作为 **DSH 插件**安装：启用后自动拉起内置桌宠（六套皮肤），DSH 退出则桌宠退出。`npm test` 187/187；Xvfb 下已验证「模拟宿主加载插件 → 桌宠启动 → dispose 后退出」。**仍未验证**：在你本机真实 DSH 上的安装与事件联通、8 小时 soak、Windows 目视。安装步骤见 [`docs/guides/DSH_PLUGIN_INSTALL.md`](docs/guides/DSH_PLUGIN_INSTALL.md)。
 >
-> `0.2.0-rc.3` is a **pre-release**. All source is on `main`; 178/178 tests pass; each of the six skins completed the 17-step functional chain in a headless Electron window (Linux/Xvfb). Real-DSH event arrival, the 8-hour soak and a Windows run of the bundled skins are **still unverified**.
+> `0.2.0-rc.4` is a **pre-release** installable as a **DSH plugin** that auto-launches the bundled pet. 187/187 tests; plugin-host simulation under Xvfb verified launch+stop. Real-DSH install and event arrival on your machine, the 8-hour soak and Windows eyeballing are **still unverified**.
 
 ## ✨ Bundled skins / 内置皮肤
 
@@ -57,7 +57,20 @@ The skins are **byte-identical** copies of the published Codex Pets v2 packages 
 
 ## Install & run / 安装与运行
 
-**From the pre-release / 从预发布包：** 下载 [Release `v0.2.0-rc.3`](https://github.com/waynewayne893/DSH-Desktop-Pet/releases/tag/v0.2.0-rc.3) 中的 `dsh-desktop-pet-0.2.0-rc.3.tgz`（用 `SHA256SUMS.txt` 校验）→ 解压 → 双击 `install.cmd`（本地 `npm ci`）→ 双击 `start-pet.cmd`。这是**源码运行包**，需要 Node.js ≥ 20，不是独立 `.exe`。卸载：托盘退出后删除解压目录（可一并删除 `%APPDATA%\dsh-desktop-pet`）。
+### As a DSH plugin（推荐）
+
+下载 [Release `v0.2.0-rc.4`](https://github.com/waynewayne893/DSH-Desktop-Pet/releases/tag/v0.2.0-rc.4) 的 `dsh-desktop-pet-plugin-0.2.0-rc.4.tgz`，按中文指南安装并启用：
+
+**[`docs/guides/DSH_PLUGIN_INSTALL.md`](docs/guides/DSH_PLUGIN_INSTALL.md)**
+
+```powershell
+dsh plugin --profile pet-lab add .\dsh-desktop-pet-plugin-0.2.0-rc.4.tgz
+# 然后在 Web Plugins 页启用，或使用 --patch（详见指南）
+```
+
+### Standalone source-run package / 独立源码运行包
+
+**From the pre-release / 从预发布包：** 下载 [Release `v0.2.0-rc.4`](https://github.com/waynewayne893/DSH-Desktop-Pet/releases/tag/v0.2.0-rc.4) 中的 `dsh-desktop-pet-0.2.0-rc.4.tgz`（用 `SHA256SUMS.txt` 校验）→ 解压 → 双击 `install.cmd`（本地 `npm ci`）→ 双击 `start-pet.cmd`。这是**源码运行包**，需要 Node.js ≥ 20，不是独立 `.exe`。卸载：托盘退出后删除解压目录（可一并删除 `%APPDATA%\dsh-desktop-pet`）。
 
 **From source / 从源码：**
 
@@ -65,17 +78,18 @@ The skins are **byte-identical** copies of the published Codex Pets v2 packages 
 git clone https://github.com/waynewayne893/DSH-Desktop-Pet.git
 cd DSH-Desktop-Pet
 npm ci
-npm test                                   # 178/178
+npm test                                   # 187/187
 npx electron src/pet-engine/main.js        # 启动桌宠（默认明日香·校服）
 node scripts/vendor-released-skins.mjs     # 可选：从 Release 重新下载并校验六套皮肤
-npm run build:rc                           # 生成 releases/dsh-desktop-pet-0.2.0-rc.3.tgz
+npm run build:rc                           # 生成 releases/dsh-desktop-pet-0.2.0-rc.4.tgz
 ```
 
 DSH 联动只在 DSH 实验 profile（pet-lab）里验证过，步骤见 [`docs/guides/USER_GUIDE.md`](docs/guides/USER_GUIDE.md) §4。
 
 ## Unfinished / 未完成事项（如实）
 
-1. **真实 DSH 事件到达：** `UNVERIFIED`，需要在 pet-lab 里产生一次真实 agent 活动（`docs/goal03/GOAL_03_DSH_REAL_EVENT_REPORT.md`）。断线重连闭环已用真实本地通信验证。
+1. **在真实 DSH 上安装本插件并确认事件联通：** 插件包与自动拉起已在模拟宿主下验证；
+2. **真实 DSH 事件到达：** `UNVERIFIED`，需要在 pet-lab 里产生一次真实 agent 活动（`docs/goal03/GOAL_03_DSH_REAL_EVENT_REPORT.md`）。断线重连闭环已用真实本地通信验证。
 2. **8 小时 soak：** 未判定 PASS（`docs/goal03/GOAL_03_SOAK_REPORT.md`）。
 3. **Windows 实机：** 内置皮肤只在 Linux 无头环境跑过；注视方向、左跑、工作形态切换需目视确认（见适配报告“未验证”一节）。
 4. **多显示器** 未经真机验证；**独立 `.exe`** 不在范围内。

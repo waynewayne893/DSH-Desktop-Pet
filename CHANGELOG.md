@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.2.0-rc.4（2026-12-10，DSH 插件一键拉起桌宠）
+
+- **Managed Mode 交付（所有者授权 t42u）**：插件启用且 `launchPet: true`（默认）时，自动启动包内 Electron 引擎；DSH/插件卸载时经 stdin EOF 结束桌宠
+- 固定路径启动器 `src/plugin/src/launcher.js`：Electron 与 `src/pet-engine/main.js` 均从包内解析，**拒绝**配置里的 enginePath/electronPath/extraArgs
+- 引擎识别 `DSH_PET_STATE_URL` / `DSH_PET_STATE_SOURCE` / `DSH_PET_FORM_ID` 等环境变量；插件传入当前 webServer 的 loopback `/state` URL
+- 新增 fat 插件包构建：`npm run build:plugin` → `releases/dsh-desktop-pet-plugin-0.2.0-rc.4.tgz`（含引擎 + 六套皮肤 + electron 依赖声明）
+- 安装说明：`docs/guides/DSH_PLUGIN_INSTALL.md`（中文）
+- 测试：187/187；`scripts/sim-plugin-host.mjs` 在 Xvfb 下验证「插件拉起 → dispose 后桌宠退出」（非真实 DSH）
+
+
 ## 0.2.0-rc.3（2026-12-10，已发布皮肤适配）
 
 - 内置六套已发布 Codex Pets v2 皮肤（逐字节原样，未重绘 / 未重编码）：`asuka-school`、`asuka-work`、`asuka-summer`、`rei-school`、`rei-white`、`rei-black`（来源与 SHA-256 见 `characters/RELEASED_SKINS.json`；再生成：`node scripts/vendor-released-skins.mjs`）
