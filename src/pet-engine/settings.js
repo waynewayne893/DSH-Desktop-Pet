@@ -14,8 +14,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   position: { x: null, y: null },          // restored on start; clamped to a visible display
   scale: 1.0,                              // 0.5 .. 2.0
   opacity: 1.0,                            // 0.2 .. 1.0
-  characterId: 'placeholder',              // active character pack id
-  formId: 'default',                       // active form (costume) within the character
+  characterId: 'asuka',                    // active character (bundled released skins; placeholder stays as fallback)
+  formId: 'asuka-school',                       // active form (costume) within the character
   clickThrough: false,                     // MUST remain toggleable from tray (GOAL red line)
   paused: false,
   gazeEnabled: true,

@@ -86,6 +86,12 @@ export function validateManifest(m) {
     if (st.gaze && !(Number.isFinite(st.gaze.sectorDegrees) && st.gaze.sectorDegrees >= 1 && st.gaze.sectorDegrees <= 90)) {
       fail('states.gaze.sectorDegrees must be 1..90');
     }
+    // released-skins adaptation: gaze frame ordering convention.
+    // 'math-ccw' (legacy default): frame 0 = pointer to the east, counter-clockwise.
+    // 'compass-cw' (Codex Pets v2 / rei v2 protocol): frame 0 = up (000°), clockwise, 090° = screen-right.
+    if (st.gaze && st.gaze.convention !== undefined && !['math-ccw', 'compass-cw'].includes(st.gaze.convention)) {
+      fail('states.gaze.convention must be "math-ccw" or "compass-cw"');
+    }
     for (const key of KNOWN_STATE_KEYS) {
       const s = st[key];
       if (!s || key === 'gaze') continue;

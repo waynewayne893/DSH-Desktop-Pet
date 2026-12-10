@@ -1,0 +1,120 @@
+{
+  "$schema": "dsh-desktop-pet/character-manifest-v1",
+  "id": "asuka-school",
+  "displayName": "明日香·校服",
+  "version": "1.0.0",
+  "packFormat": {
+    "spriteVersionNumber": 2,
+    "spritesheet": "pack/spritesheet.webp"
+  },
+  "atlas": {
+    "cell": {
+      "width": 192,
+      "height": 208
+    },
+    "framesPerRow": [
+      6,
+      8,
+      8,
+      4,
+      5,
+      8,
+      6,
+      6,
+      6,
+      8,
+      8
+    ],
+    "neutralCell": [
+      0,
+      6
+    ]
+  },
+  "states": {
+    "fallback": {
+      "row": 0,
+      "loop": true
+    },
+    "idle": {
+      "row": 0,
+      "loop": true
+    },
+    "moving": {
+      "row": 1,
+      "loop": true
+    },
+    "movingLeft": {
+      "row": 2,
+      "loop": true
+    },
+    "waving": {
+      "row": 3,
+      "loop": false,
+      "repeat": 3
+    },
+    "jumping": {
+      "row": 4,
+      "loop": false,
+      "repeat": 3
+    },
+    "error": {
+      "row": 5,
+      "loop": false,
+      "repeat": 3
+    },
+    "waiting": {
+      "row": 6,
+      "loop": true
+    },
+    "working": {
+      "row": 7,
+      "loop": true
+    },
+    "review": {
+      "row": 8,
+      "loop": false,
+      "repeat": 3
+    },
+    "gaze": {
+      "rows": [
+        9,
+        10
+      ],
+      "driver": "pointer",
+      "sectorDegrees": 22.5,
+      "convention": "compass-cw"
+    }
+  },
+  "window": {
+    "scale": 1,
+    "anchor": "bottom-center",
+    "opacity": 1
+  },
+  "interaction": {
+    "drag": true,
+    "click": {
+      "state": "waving"
+    },
+    "doubleClick": {
+      "state": "jumping"
+    },
+    "idleTimeoutSeconds": 90
+  },
+  "requirements": {
+    "minEngine": "0.2.0"
+  },
+  "character": {
+    "id": "asuka",
+    "label": "明日香",
+    "formLabel": "校服"
+  },
+  "assets_integrity": {
+    "pack/spritesheet.webp": "51ecce0097b08e17308cbc90bb4dbf8c7353cabb90e33caf970b8d9a8fe80c29"
+  },
+  "source": {
+    "origin": "waynewayne893/asuka-desktop-pet main@c0568ea (delivery/asuka-v2_20261026)",
+    "spritesheetUrl": "https://raw.githubusercontent.com/waynewayne893/asuka-desktop-pet/c0568ea85d4fdd51a98a168ab51f0deb209ac440/delivery/asuka-v2_20261026/asuka-school/spritesheet.webp",
+    "status": "owner selected and played locally in Codex Pets (asuka-desktop-pet records)",
+    "license": "Unofficial fan work; rights unverified; redistribution decided by the repo owner (2026-12-10). Takedown on request - see ASSET_RIGHTS.md"
+  }
+}

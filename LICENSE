@@ -3,16 +3,26 @@
 Copyright (c) 2026 waynewayne893. All rights reserved.
 
 No permission is granted to copy, modify, publish, distribute, sublicense, sell,
-or create derivative works from this repository, its documentation, or its
-assets, except with prior written permission from the repository owner.
+or create derivative works from this repository's source code or documentation,
+except with prior written permission from the repository owner. Public visibility
+of this repository on GitHub does not make it open source.
+
+## Third-party character material
 
 This notice does **not** grant any rights to third-party characters, character
-likenesses, artwork, trademarks, or other third-party materials referenced by or
-derived from this project (including but not limited to Evangelion-related
-material). Third-party material is used privately and locally only, is excluded
-from this repository, and remains subject to its respective rights holders'
-terms.
+likenesses, artwork, trademarks, or other third-party materials included in or
+referenced by this repository (including the Evangelion-derived character skins
+under `characters/`). Those materials are described in `ASSET_RIGHTS.md`, remain
+subject to their respective rights holders' terms, and are not licensed by this
+file.
 
-This repository is intended to remain a private archive. It must not be made
-public without the owner's explicit approval and a completed third-party rights
-review.
+This is an unofficial, fan-made, non-commercial project, not affiliated with or
+endorsed by the rights holders. The repository owner decided on 2026-12-10, with
+the rights risk acknowledged, to make this repository and its bundled skins
+publicly visible. Rights have not been cleared. Upon receiving a takedown notice
+from a rights holder (GitHub issue in this repository, or contact @waynewayne893
+on GitHub), the owner will promptly remove the affected content.
+
+本项目为非官方粉丝自制、非商业作品，与权利人无关联、未获其认可。素材权利未经核实。
+收到权利人的下架通知（在本仓库提交 issue，或通过 GitHub 联系 @waynewayne893）后，
+所有者将及时下架相关内容。

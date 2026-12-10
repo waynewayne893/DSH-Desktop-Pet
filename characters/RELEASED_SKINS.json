@@ -1,0 +1,60 @@
+{
+  "$comment": "Released Codex Pets v2 skins bundled into dsh-desktop-pet as-is (byte-identical; no redraw, no re-encode). Regenerate with: node scripts/vendor-released-skins.mjs [--offline]. Rights unverified — see ASSET_RIGHTS.md.",
+  "atlasProtocol": "Codex Pets v2 / rei v2: 1536x2288, 8x11 cells of 192x208; rows idle6 running-right8 running-left8 waving4 jumping5 failed8 waiting6 running6 review6 look8 look8; look frames ordered clockwise from 000 up",
+  "skins": [
+    {
+      "id": "asuka-school", "character": { "id": "asuka", "label": "明日香", "formLabel": "校服" },
+      "sourceRepo": "waynewayne893/asuka-desktop-pet", "sourceRef": "main@c0568ea (delivery/asuka-v2_20261026)",
+      "spritesheetUrl": "https://raw.githubusercontent.com/waynewayne893/asuka-desktop-pet/c0568ea85d4fdd51a98a168ab51f0deb209ac440/delivery/asuka-v2_20261026/asuka-school/spritesheet.webp",
+      "petJsonUrl": "https://raw.githubusercontent.com/waynewayne893/asuka-desktop-pet/c0568ea85d4fdd51a98a168ab51f0deb209ac440/delivery/asuka-v2_20261026/asuka-school/pet.json",
+      "spritesheetSha256": "51ecce0097b08e17308cbc90bb4dbf8c7353cabb90e33caf970b8d9a8fe80c29",
+      "petJsonSha256": "8f22978ed8105d6b6e023377a5d550406fd220f3cdaeb59dbd429393366e7091",
+      "status": "owner selected and played locally in Codex Pets (asuka-desktop-pet records)"
+    },
+    {
+      "id": "asuka-work", "character": { "id": "asuka", "label": "明日香", "formLabel": "白色战斗服", "workForm": true },
+      "sourceRepo": "waynewayne893/asuka-desktop-pet", "sourceRef": "main@c0568ea (delivery/asuka-v2_20261026)",
+      "spritesheetUrl": "https://raw.githubusercontent.com/waynewayne893/asuka-desktop-pet/c0568ea85d4fdd51a98a168ab51f0deb209ac440/delivery/asuka-v2_20261026/asuka-work/spritesheet.webp",
+      "petJsonUrl": "https://raw.githubusercontent.com/waynewayne893/asuka-desktop-pet/c0568ea85d4fdd51a98a168ab51f0deb209ac440/delivery/asuka-v2_20261026/asuka-work/pet.json",
+      "spritesheetSha256": "0d4024945ca4d5f757eff9afa6c0eb9f1892eadb93f8fdef5ae317c23de45049",
+      "petJsonSha256": "0dc5f4aa2a1c4accb0e0fc63ba0ca2cc5fa289f5195b0cf0885ae8454a43aa25",
+      "status": "owner selected and played locally in Codex Pets (asuka-desktop-pet records)"
+    },
+    {
+      "id": "asuka-summer", "character": { "id": "asuka", "label": "明日香", "formLabel": "黄裙夏日版" },
+      "sourceRepo": "waynewayne893/asuka-desktop-pet", "sourceRef": "Release asuka-summer-v1.0",
+      "spritesheetUrl": "https://github.com/waynewayne893/asuka-desktop-pet/releases/download/asuka-summer-v1.0/spritesheet.webp",
+      "petJsonUrl": "https://github.com/waynewayne893/asuka-desktop-pet/releases/download/asuka-summer-v1.0/pet.json",
+      "spritesheetSha256": "763f2c819888d1ffd0bbb84627c2396891616609b2d5991f1d84fe11f63ee4d2",
+      "petJsonSha256": "f8a6f23e0691b8fb4515671f00a08b47a57f301a187112bf95cfb80037b37794",
+      "status": "V1.0 released; art and Codex runtime accepted by the owner"
+    },
+    {
+      "id": "rei-school", "character": { "id": "rei", "label": "绫波丽", "formLabel": "校服" },
+      "sourceRepo": "waynewayne893/rei-desktop-pet", "sourceRef": "Release rei-v1.0",
+      "spritesheetUrl": "https://github.com/waynewayne893/rei-desktop-pet/releases/download/rei-v1.0/rei-school-spritesheet.webp",
+      "petJsonUrl": "https://github.com/waynewayne893/rei-desktop-pet/releases/download/rei-v1.0/rei-school-pet.json",
+      "spritesheetSha256": "e8564b315953781526b5d3b393c3cefef3632a7a2038fc1a0dabfb2d756e65ec",
+      "petJsonSha256": "15aa8533de1160e2103fe03a4e1e44c23ead4b29948eace77ecd3c2b244214ac",
+      "status": "V1.0 released; art and Codex runtime accepted by the owner"
+    },
+    {
+      "id": "rei-white", "character": { "id": "rei", "label": "绫波丽", "formLabel": "白色战斗服00", "workForm": true },
+      "sourceRepo": "waynewayne893/rei-desktop-pet", "sourceRef": "Release rei-v1.0",
+      "spritesheetUrl": "https://github.com/waynewayne893/rei-desktop-pet/releases/download/rei-v1.0/rei-white-spritesheet.webp",
+      "petJsonUrl": "https://github.com/waynewayne893/rei-desktop-pet/releases/download/rei-v1.0/rei-white-pet.json",
+      "spritesheetSha256": "182369dbd3d4797f7ca267333882c84fb4b70929db00efe444b9395050dfe61e",
+      "petJsonSha256": "53d53583587a75bd9f1496dec08dc729dad00a9049b429c4fdab8db32be16bec",
+      "status": "V1.0 released; art and Codex runtime accepted by the owner"
+    },
+    {
+      "id": "rei-black", "character": { "id": "rei", "label": "绫波丽", "formLabel": "黑色战斗服09", "workForm": true },
+      "sourceRepo": "waynewayne893/rei-desktop-pet", "sourceRef": "Release rei-v1.0",
+      "spritesheetUrl": "https://github.com/waynewayne893/rei-desktop-pet/releases/download/rei-v1.0/rei-black-spritesheet.webp",
+      "petJsonUrl": "https://github.com/waynewayne893/rei-desktop-pet/releases/download/rei-v1.0/rei-black-pet.json",
+      "spritesheetSha256": "15e65fb6a5842722d97edb16a441a337f89212af8373b83f1ad9b87e3fada200",
+      "petJsonSha256": "980a4c7c26b551e91316fd4973e4e03a434825a69ca7db5eb608a266949d525e",
+      "status": "V1.0 released; art and Codex runtime accepted by the owner"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import { createLogger } from './logger.js';
 import { failIf } from './errors.js';
 
 const NAME = '@local/dsh-desktop-pet';
-const VERSION = '0.2.0-rc.2';
+const VERSION = '0.2.0-rc.3';
 const applied = new WeakSet(); // duplicate-application guard (per ctx; cleared on dispose — F05 reload)
 
 function json(body, status = 200) {

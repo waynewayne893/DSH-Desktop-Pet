@@ -33,6 +33,7 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
         rows: Array.isArray(s.rows) && s.rows.length === 2 ? s.rows : [9, 10],
         driver: s.driver === 'pointer' ? 'pointer' : null,
         sectorDegrees: Number.isFinite(s.sectorDegrees) && s.sectorDegrees > 0 ? s.sectorDegrees : 22.5,
+        convention: s.convention === 'compass-cw' ? 'compass-cw' : 'math-ccw',
       };
       continue;
     }
@@ -167,7 +168,10 @@ export function createAnimMachine({ states, layout, clock = () => Date.now() } =
       // gaze applies only when idle base and a pointer angle is set
       if (gazeAngle !== null && baseState === 'idle' && defs.gaze && defs.gaze.driver === 'pointer') {
         const g = defs.gaze;
-        const sector = Math.abs(Math.floor((((gazeAngle % 360) + 360) % 360 + g.sectorDegrees / 2) / g.sectorDegrees)) % 16;
+        // gazeAngle is math convention (0° = east, CCW). Codex Pets v2 atlases order
+        // their 16 look frames compass-style (0° = up, clockwise): convert first.
+        const a = g.convention === 'compass-cw' ? 90 - gazeAngle : gazeAngle;
+        const sector = Math.abs(Math.floor((((a % 360) + 360) % 360 + g.sectorDegrees / 2) / g.sectorDegrees)) % 16;
         out.row = g.rows[Math.floor(sector / 8)] ?? g.rows[0];
         out.col = sector % 8;
         out.gaze = true;
