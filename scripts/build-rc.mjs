@@ -43,6 +43,7 @@ const COPY_LIST = [
   ['characters/RELEASED_SKINS.json', 'characters/RELEASED_SKINS.json'],
   ['scripts/vendor-released-skins.mjs', 'scripts/vendor-released-skins.mjs'],
   ['scripts/scan-secrets.mjs', 'scripts/scan-secrets.mjs'],
+  ['scripts/soak-test.mjs', 'scripts/soak-test.mjs'], // rc.3: tests/engine/soakcli.test.mjs needs it inside the RC tree
   ['scripts/import-asuka-local.mjs', 'scripts/import-asuka-local.mjs'],
   ['scripts/import-rei-local.mjs', 'scripts/import-rei-local.mjs'],
   ['scripts/compose-rei-atlas.py', 'scripts/compose-rei-atlas.py'],
