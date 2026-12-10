@@ -1,11 +1,13 @@
-# dsh-desktop-pet bundle patch — inserted disabled by default (safe-install pattern
-# from the dsh-git-manager precedent: bundle presence != row enabled).
-# Activation happens via an explicit profile-patch row or a boot-time --patch overlay.
+# dsh-desktop-pet bundle patch — inserted disabled by default (safe-install pattern).
+# Activation: Web Plugins page or boot-time --patch. launchPet=true starts the
+# bundled Electron engine (fixed path only; see docs/guides/DSH_PLUGIN_INSTALL.md).
 - insert:
     - id: dsh-desktop-pet
       name: '@local/dsh-desktop-pet'
       disabled: true
       config:
         enabled: false
+        launchPet: true
         routePrefix: '/dsh-desktop-pet'
         stateSource: 'MOCK'
+        agentEvents: true

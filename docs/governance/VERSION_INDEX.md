@@ -13,6 +13,8 @@
 | `v0.1.0-beta.1` | GOAL-01 M3（P4–P5） | DSH 状态联动 + 多角色平台 | **完成**（2026-11-27；插件 v0.2 事件适配器 ctx.on×5 注册成功；引擎降级演练 dshDegradeObserved=true；78/78 单测；事件到达验证待真机活动=P-B2） |
 | `v0.1.0-rc.1` | GOAL-01 M4（P6–P7） | 稳定性/安全/回归全绿 + RC 包 | **RC 构建完成**（sha256 a9acfa2c…；结项分级 PARTIAL；未打 tag、未发布——待主控验收）|
 | `v0.1.0-rc.2` | GOAL-03 最终收敛 | G02-F01—F06 修复 + 真实重连闭环 + final-candidate | **完成**（closeout 后冻结 0.1.0-rc.3：134/134 测试；soak rc.3 实例运行中 UNVERIFIED-pending；未打 tag、未发布——待主控验收 + 用户批准部署）|
+| `0.2.0-rc.4` | DSH 插件托管拉起 | fat plugin tgz + fixed-path Managed Mode（t42u） | **预发布**（2026-12-10）；真实 DSH 安装待所有者验证 |
+| `0.2.0-rc.3` | 已发布皮肤适配 | 六套皮肤内置 | 已并入 main / 已发 pre-release |
 | `0.2.0-rc.2` | GOAL-REI-01 双角色 | Asuka + Rei 双角色集成，分支 `phase/asuka-rei-dual-pack` @ `a236d47` | **已合并进 main**（2026-12-10，所有者授权 t36u；`npm test` 153/153）；未打 tag |
 | `v0.1.0` | 发布 | 独立审查 + 主控验收后（本轮不授权发布） | 规划 |
 

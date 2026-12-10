@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const RC = 'dsh-desktop-pet-0.2.0-rc.3';
+const RC = 'dsh-desktop-pet-0.2.0-rc.4';
 const OUT = join(ROOT, 'releases', RC);
 
 // RC content whitelist — explicit, no globs that could pull local-only material
@@ -33,7 +33,7 @@ const COPY_LIST = [
   ['src/plugin', 'src/plugin'],
   ['tests', 'tests'],
   ['characters/placeholder', 'characters/placeholder'],
-  // 0.2.0-rc.3: released skins bundled as-is (owner-authorized redistribution t36u; rights unverified, see ASSET_RIGHTS.md)
+  // 0.2.0-rc.4: released skins bundled as-is (owner-authorized redistribution t36u; rights unverified, see ASSET_RIGHTS.md)
   ['characters/asuka-school', 'characters/asuka-school'],
   ['characters/asuka-work', 'characters/asuka-work'],
   ['characters/asuka-summer', 'characters/asuka-summer'],

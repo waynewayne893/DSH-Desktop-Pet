@@ -52,7 +52,25 @@ log.write('engine-start', {
 
 const SETTINGS_PATH = join(app.getPath('userData'), 'settings.json');
 let settings = loadSettings(SETTINGS_PATH).settings;
-log.write('settings-loaded', { path: SETTINGS_PATH, formId: settings.formId, characterId: settings.characterId });
+// Plugin/managed env overrides (t42u). Env wins for linkage so a plugin-launched
+// pet always polls the live host, even if a previous independent run saved "manual".
+if (typeof process.env.DSH_PET_STATE_URL === 'string' && process.env.DSH_PET_STATE_URL.length > 0) {
+  settings.stateUrl = process.env.DSH_PET_STATE_URL;
+}
+if (process.env.DSH_PET_STATE_SOURCE === 'dsh' || process.env.DSH_PET_MANAGED_BY === 'plugin') {
+  settings.stateSource = 'dsh';
+}
+if (typeof process.env.DSH_PET_FORM_ID === 'string' && /^[a-z0-9-]{2,32}$/.test(process.env.DSH_PET_FORM_ID)) {
+  settings.formId = process.env.DSH_PET_FORM_ID;
+}
+if (typeof process.env.DSH_PET_CHARACTER_ID === 'string' && /^[a-z0-9-]{2,32}$/.test(process.env.DSH_PET_CHARACTER_ID)) {
+  settings.characterId = process.env.DSH_PET_CHARACTER_ID;
+}
+if (typeof process.env.DSH_PET_SCALE === 'string' && Number.isFinite(Number(process.env.DSH_PET_SCALE))) {
+  const sc = Number(process.env.DSH_PET_SCALE);
+  if (sc >= 0.5 && sc <= 2.0) settings.scale = sc;
+}
+log.write('settings-loaded', { path: SETTINGS_PATH, formId: settings.formId, characterId: settings.characterId, stateSource: settings.stateSource, managedBy: process.env.DSH_PET_MANAGED_BY || null });
 let win = null;
 let tray = null;
 let machine = null;
@@ -637,7 +655,9 @@ const DSH_RECONNECT_MS = 30000;
 
 /** Resolve the configured state URL. Security default: loopback-only http. */
 function configuredStateUrl() {
-  const raw = typeof settings.stateUrl === 'string' && settings.stateUrl.length > 0 ? settings.stateUrl : DEFAULT_STATE_URL;
+  const raw = (typeof process.env.DSH_PET_STATE_URL === 'string' && process.env.DSH_PET_STATE_URL.length > 0)
+    ? process.env.DSH_PET_STATE_URL
+    : (typeof settings.stateUrl === 'string' && settings.stateUrl.length > 0 ? settings.stateUrl : DEFAULT_STATE_URL);
   try {
     const u = new URL(raw);
     const host = u.hostname.toLowerCase();

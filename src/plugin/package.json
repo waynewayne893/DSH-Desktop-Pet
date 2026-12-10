@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-desktop-pet",
-  "version": "0.2.0-rc.3",
+  "version": "0.2.0-rc.4",
   "private": true,
   "type": "module",
-  "description": "DSH Cordis adapter plugin for the dsh-desktop-pet project: local health/version/state endpoints with MOCK/REAL/UNAVAILABLE source tagging. Zero runtime dependencies.",
+  "description": "DSH Cordis plugin: agent state endpoints + fixed-path auto-launch of the bundled Electron pet engine",
   "exports": {
     ".": "./index.js",
     "./package.json": "./package.json"

@@ -48,3 +48,6 @@ secrets*
 # ==== OS 噪音 ====
 Thumbs.db
 .DS_Store
+
+# plugin launcher ownership scratch (never commit)
+.dsh-pet-ownership/

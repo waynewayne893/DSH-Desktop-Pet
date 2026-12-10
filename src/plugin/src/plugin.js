@@ -3,9 +3,10 @@ import { createStateStore, PROTOCOL_VERSION, STATES } from './state.js';
 import { createAgentAggregator } from './agents.js';
 import { createLogger } from './logger.js';
 import { failIf } from './errors.js';
+import { launchPetEngine } from './launcher.js';
 
 const NAME = '@local/dsh-desktop-pet';
-const VERSION = '0.2.0-rc.3';
+const VERSION = '0.2.0-rc.4';
 const applied = new WeakSet(); // duplicate-application guard (per ctx; cleared on dispose — F05 reload)
 
 function json(body, status = 200) {
@@ -214,7 +215,27 @@ export function applyPlugin(ctx, rawConfig) {
     }
   }
 
-  log.write('plugin-ready', { mounted, prefix: config.routePrefix });
+  // ---------- Managed pet launch (t42u; fixed-path only) ----------
+  let petHandle = null;
+  if (config.launchPet !== false && process.env.DSH_PET_LAUNCH !== '0') {
+    try {
+      petHandle = launchPetEngine({ ctx, config, log, ownerId: `dsh-desktop-pet-${process.pid}` });
+      ctx.effect(() => () => {
+        // Dispose: close stdin so the engine self-exits; never kill-by-name.
+        try { petHandle?.stop?.({ timeoutMs: 5000 }); } catch (err) {
+          log.write('pet-stop-error', { error: String(err?.message ?? err) });
+        }
+        petHandle = null;
+      });
+    } catch (err) {
+      log.write('pet-launch-failed', { error: String(err?.message ?? err) });
+      // Plugin stays up even if the pet fails to start — state API still useful.
+    }
+  } else {
+    log.write('pet-launch-skipped', { reason: 'launchPet=false' });
+  }
+
+  log.write('plugin-ready', { mounted, prefix: config.routePrefix, launchPet: config.launchPet !== false, petPid: petHandle?.child?.pid ?? null });
 
   return {
     configured: true,
@@ -222,6 +243,7 @@ export function applyPlugin(ctx, rawConfig) {
     endpoints: ['/health', '/version', '/state', '/probe'],
     stateStore,
     logger: log,
+    petHandle,
     /** test/ops hook: set state through the protocol entry (never exposed over HTTP write). */
     setState: (update) => stateStore.setState(update),
   };
