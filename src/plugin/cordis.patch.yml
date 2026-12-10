@@ -1,0 +1,11 @@
+# dsh-desktop-pet bundle patch — inserted disabled by default (safe-install pattern
+# from the dsh-git-manager precedent: bundle presence != row enabled).
+# Activation happens via an explicit profile-patch row or a boot-time --patch overlay.
+- insert:
+    - id: dsh-desktop-pet
+      name: '@local/dsh-desktop-pet'
+      disabled: true
+      config:
+        enabled: false
+        routePrefix: '/dsh-desktop-pet'
+        stateSource: 'MOCK'
