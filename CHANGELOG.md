@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.2.0-rc.3（2026-12-10，已发布皮肤适配）
+
+- 内置六套已发布 Codex Pets v2 皮肤（逐字节原样，未重绘 / 未重编码）：`asuka-school`、`asuka-work`、`asuka-summer`、`rei-school`、`rei-white`、`rei-black`（来源与 SHA-256 见 `characters/RELEASED_SKINS.json`；再生成：`node scripts/vendor-released-skins.mjs`）
+- manifest 新增 `states.gaze.convention`：`compass-cw`（Codex v2：000° 向上、顺时针，090° = 屏幕右）/ `math-ccw`（旧默认，不变）；内置皮肤使用 `compass-cw`
+- 所有内置皮肤使用真实 running-left 行（`movingLeft`，不镜像）
+- 默认角色改为明日香·校服；占位角色保留为兜底
+- 测试：178/178（新增 `tests/engine/released-skins.test.mjs` 25 项）；六套皮肤在 Xvfb 下以真实 Electron 窗口跑通功能链（各 17/17 步）
+- 版本统一 0.2.0-rc.3（产品 + 插件 + 锁文件 + build-rc）
+- 权利说明：新增 `ASSET_RIGHTS.md`（粉丝自制、非商业、权利未核实、收到下架通知即下架）；LICENSE 第三方素材条款更新
+
 ## 0.2.0-rc.2（2026-11-28，分支 phase/asuka-rei-dual-pack；2026-12-10 合并进 main）
 
 > 补录：本条目在合并进 `main` 时依据提交 `9d7ff57`、`1fb0b2f`、`a236d47` 与 `docs/rei-integration/` 报告补写。

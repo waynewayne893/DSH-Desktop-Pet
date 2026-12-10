@@ -3,8 +3,10 @@
  * Build the V0.1.0 Release Candidate staging tree + SHA256 manifest (GOAL-01 M4 T5).
  *
  * Content policy (GOAL §9 T5 / AGENTS §6):
- *  - ONLY original placeholder character material (characters/placeholder).
- *  - NO EVA derivative assets (assets/ excluded), NO profiles/credentials/logs.
+ *  - Original placeholder character + the six RELEASED skins under characters/
+ *    (byte-identical to the asuka-desktop-pet / rei-desktop-pet published packages;
+ *    owner-authorized redistribution 2026-12-10, rights unverified — ASSET_RIGHTS.md).
+ *  - NO locally imported assets (assets/ excluded), NO profiles/credentials/logs.
  *  - Plugin tgz + engine source + locked deps + guides + install/uninstall scripts.
  *
  * Usage: node scripts/build-rc.mjs
@@ -17,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const RC = 'dsh-desktop-pet-0.2.0-rc.2';
+const RC = 'dsh-desktop-pet-0.2.0-rc.3';
 const OUT = join(ROOT, 'releases', RC);
 
 // RC content whitelist — explicit, no globs that could pull local-only material
@@ -31,6 +33,15 @@ const COPY_LIST = [
   ['src/plugin', 'src/plugin'],
   ['tests', 'tests'],
   ['characters/placeholder', 'characters/placeholder'],
+  // 0.2.0-rc.3: released skins bundled as-is (owner-authorized redistribution t36u; rights unverified, see ASSET_RIGHTS.md)
+  ['characters/asuka-school', 'characters/asuka-school'],
+  ['characters/asuka-work', 'characters/asuka-work'],
+  ['characters/asuka-summer', 'characters/asuka-summer'],
+  ['characters/rei-school', 'characters/rei-school'],
+  ['characters/rei-white', 'characters/rei-white'],
+  ['characters/rei-black', 'characters/rei-black'],
+  ['characters/RELEASED_SKINS.json', 'characters/RELEASED_SKINS.json'],
+  ['scripts/vendor-released-skins.mjs', 'scripts/vendor-released-skins.mjs'],
   ['scripts/scan-secrets.mjs', 'scripts/scan-secrets.mjs'],
   ['scripts/import-asuka-local.mjs', 'scripts/import-asuka-local.mjs'],
   ['scripts/import-rei-local.mjs', 'scripts/import-rei-local.mjs'],
