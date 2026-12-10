@@ -1,0 +1,30 @@
+{
+  "name": "@local/dsh-desktop-pet",
+  "version": "0.2.0-rc.2",
+  "private": true,
+  "type": "module",
+  "description": "DSH Cordis adapter plugin for the dsh-desktop-pet project: local health/version/state endpoints with MOCK/REAL/UNAVAILABLE source tagging. Zero runtime dependencies.",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "src/**/*.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "check": "node --test ../../tests/plugin/"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+  },
+  "peerDependenciesMeta": {}
+}
