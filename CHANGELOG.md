@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.2.0-rc.2（2026-11-28，分支 phase/asuka-rei-dual-pack；2026-12-10 合并进 main）
+
+> 补录：本条目在合并进 `main` 时依据提交 `9d7ff57`、`1fb0b2f`、`a236d47` 与 `docs/rei-integration/` 报告补写。
+
+- Asuka + Rei 双角色集成（GOAL-REI-01 M1–M4）：Rei 三形态（rei-school / rei-white / rei-black）本地导入脚本 `scripts/import-rei-local.mjs` + `scripts/compose-rei-atlas.py`
+- 引擎协议扩展：manifest `states.movingLeft`（真实左移帧行，缺失时回退镜像右移）；manifest `character` 段（角色身份 / 形态标签 / 工作形态）
+- DUAL-PACK-HOTFIX：角色身份与形态统一、移动方向接口、发布完整性、证据加固
+- 测试：合并时在 `a236d47` 复跑 `npm test` = 153/153 通过（部分历史报告中的 146/146 为当时数字）
+
+## 0.1.0-rc.5 / rc.6（2026-11-27，GOAL-03 FINAL-PATCH / FINAL-HOTFIX）
+
+- 详见 `docs/goal03/GOAL_03_FINAL_REPORT.md` 与 `GOAL_03_FIX_MATRIX.md`（soak --check 接线、重复 ID / VP8L 修复、版本统一；rc.6 冻结）
+
 ## 0.1.0-rc.4（2026-11-28，soak 可行性修复）
 
 - 诊断模式（soak/verify/func）下托盘退出项禁用——三轮无人值守 soak 均在 10-12 秒被 tray-menu 点击退出（诊断日志定位），产品正常模式不受影响

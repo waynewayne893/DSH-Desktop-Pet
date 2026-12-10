@@ -2,7 +2,12 @@
 
 本文件为本仓库所有执行 Agent 的最高优先级约束。
 
-## 1. 当前模式（GOAL-01，2026-11-27 起）
+## 0. 所有者授权更新（2026-12-10，t36u）
+
+- 仓库所有者已明确授权：将 `phase/asuka-rei-dual-pack` 合并进 `main`、接入已发布的明日香 / 绫波丽皮肤、发布 GitHub 预发布（pre-release）、调整 LICENSE 与仓库可见性（公开）。下文 §1 的 GOAL-01 分支模式与 §2 第 4 条中“merge main / 创建正式 Tag / 公开发布”的禁止项**仅对历史阶段有效，已被本授权取代**；其余红线（禁止 force push / reset --hard / clean、凭据、受控暂存等）继续有效。
+- 当前开发主线：`main`。`phase/*` 分支保留为历史记录，不删除。
+
+## 1. 历史模式（GOAL-01，2026-11-27 起；已被 §0 取代）
 
 - 目标：从 P0 基线交付 V0.1.0 Release Candidate（M1 插件 → M2 引擎+Asuka → M3 联动+多角色 → M4 稳定性+RC）。
 - 工作分支：`phase/goal-01-v0.1.0`；仓库 `waynewayne893/DSH-Desktop-Pet`（Private）。
